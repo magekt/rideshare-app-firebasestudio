@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History } from 'lucide-react';
-import { useForm, SubmitHandler } from 'react-hook-form';
+import { useForm, SubmitHandler, UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { format } from 'date-fns';
@@ -65,6 +65,331 @@ const RideStatusIcon: React.FC<{ status: Ride['status'] }> = ({ status }) => {
       return null;
   }
 };
+
+// Props for RiderView
+interface RiderViewProps {
+  userData: UserData;
+  rideRequestForm: UseFormReturn<RideRequestFormValues>;
+  handleRequestRide: SubmitHandler<RideRequestFormValues>;
+  isSubmittingRideRequest: boolean;
+  activeRiderRides: Ride[];
+  riderCompletedRides: Ride[];
+  renderRideListItem: (ride: Ride, userType: 'rider' | 'driver') => JSX.Element;
+}
+
+const RiderView: React.FC<RiderViewProps> = ({
+  userData,
+  rideRequestForm,
+  handleRequestRide,
+  isSubmittingRideRequest,
+  activeRiderRides,
+  riderCompletedRides,
+  renderRideListItem,
+}) => (
+  <>
+    <Card>
+      <CardHeader>
+        <CardTitle>Request a Ride</CardTitle>
+        <CardDescription>Set your pickup and destination to find a ride.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={rideRequestForm.handleSubmit(handleRequestRide)} className="space-y-4">
+          <div>
+            <Label htmlFor="pickupAddress">Pickup Address</Label>
+            <Input
+              id="pickupAddress"
+              placeholder="Enter pickup location"
+              {...rideRequestForm.register('pickupAddress')}
+              className="mt-1"
+            />
+            {rideRequestForm.formState.errors.pickupAddress && (
+              <p className="text-sm text-destructive mt-1">{rideRequestForm.formState.errors.pickupAddress.message}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="destinationAddress">Destination Address</Label>
+            <Input
+              id="destinationAddress"
+              placeholder="Enter destination"
+              {...rideRequestForm.register('destinationAddress')}
+              className="mt-1"
+            />
+            {rideRequestForm.formState.errors.destinationAddress && (
+              <p className="text-sm text-destructive mt-1">{rideRequestForm.formState.errors.destinationAddress.message}</p>
+            )}
+          </div>
+          <Button type="submit" className="w-full" isLoading={isSubmittingRideRequest} disabled={isSubmittingRideRequest}>
+            <Navigation className="mr-2 h-4 w-4" />
+            Find a Ride
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
+        <CardDescription>Track your current ride requests and ongoing trips.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {activeRiderRides.length > 0 ? (
+          <ul className="space-y-4">
+            {activeRiderRides.map((ride) => (
+              <li key={ride.id} className="p-4 border rounded-md shadow-sm">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-semibold flex items-center">
+                      <MapPin className="h-4 w-4 mr-2 text-primary" /> To: {ride.destinationAddress}
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      From: {ride.pickupAddress}
+                    </p>
+                    <p className="text-sm flex items-center mt-1">
+                      <RideStatusIcon status={ride.status} />
+                      <span className="ml-2 capitalize">{ride.status.replace('_', ' ')}</span>
+                    </p>
+                      {ride.driverFirstName && ride.status !== 'requested' && (
+                      <p className="text-sm text-muted-foreground mt-1 flex items-center">
+                        <Car className="h-4 w-4 mr-2 text-gray-500"/> Driver: {ride.driverFirstName} {ride.driverLastName}
+                      </p>
+                      )}
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
+                    </p>
+                  </div>
+                  {/* Rider actions could go here, e.g., Cancel Ride if status is 'requested' */}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+              <p className="text-muted-foreground">No active rides at the moment.</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+    <Card>
+      <CardHeader>
+          <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
+          <CardDescription>View your completed or cancelled rides.</CardDescription>
+      </CardHeader>
+      <CardContent>
+          {riderCompletedRides.length > 0 ? (
+              <ul className="space-y-3">
+                  {riderCompletedRides.map(ride => renderRideListItem(ride, 'rider'))}
+              </ul>
+          ) : (
+              <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+                  <p className="text-muted-foreground">Your ride history will appear here.</p>
+              </div>
+          )}
+      </CardContent>
+    </Card>
+  </>
+);
+
+// Props for DriverView
+interface DriverViewProps {
+  userData: UserData;
+  isDriverOnline: boolean;
+  handleToggleOnlineStatus: (checked: boolean) => Promise<void>;
+  isSubmittingOnlineStatus: boolean;
+  incomingRides: Ride[];
+  handleAcceptRide: (ride: Ride) => Promise<void>;
+  isAcceptingRide: string | null;
+  activeDriverRide: Ride | null;
+  handleUpdateRideStatus: (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => Promise<void>;
+  isUpdatingRideStatus: boolean;
+  driverCompletedRides: Ride[];
+  renderRideListItem: (ride: Ride, userType: 'rider' | 'driver') => JSX.Element;
+}
+
+const DriverView: React.FC<DriverViewProps> = ({
+  userData,
+  isDriverOnline,
+  handleToggleOnlineStatus,
+  isSubmittingOnlineStatus,
+  incomingRides,
+  handleAcceptRide,
+  isAcceptingRide,
+  activeDriverRide,
+  handleUpdateRideStatus,
+  isUpdatingRideStatus,
+  driverCompletedRides,
+  renderRideListItem,
+}) => (
+  <>
+    <Card>
+      <CardHeader>
+        <CardTitle>Driver Mode</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-center space-x-2">
+          <Switch
+            id="online-status"
+            checked={isDriverOnline}
+            onCheckedChange={handleToggleOnlineStatus}
+            disabled={isSubmittingOnlineStatus}
+            aria-label={isDriverOnline ? "Go offline" : "Go online"}
+          />
+          <Label htmlFor="online-status" className="text-base">
+            {isSubmittingOnlineStatus ? <Loader2 className="h-4 w-4 animate-spin inline-block mr-1" /> : null}
+            {isDriverOnline ? 'You are Online' : 'You are Offline'}
+          </Label>
+        </div>
+        <p className="text-sm text-muted-foreground mt-1">
+          Toggle your availability to receive ride requests.
+        </p>
+      </CardContent>
+    </Card>
+
+    {!activeDriverRide && isDriverOnline && (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {incomingRides.length > 0 ? (
+            <ul className="space-y-4">
+              {incomingRides.map((ride) => (
+                <li key={ride.id} className="p-4 border rounded-md shadow-sm">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <p className="font-semibold flex items-center">
+                        <User className="h-4 w-4 mr-2 text-primary" />
+                        Rider: {ride.riderFirstName || 'N/A'} {ride.riderLastName}
+                      </p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        From: {ride.pickupAddress}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        To: {ride.destinationAddress}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
+                      </p>
+                    </div>
+                    <Button 
+                      size="sm" 
+                      onClick={() => handleAcceptRide(ride)}
+                      isLoading={isAcceptingRide === ride.id}
+                      disabled={isAcceptingRide === ride.id || !!activeDriverRide}
+                    >
+                      Accept Ride
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+              <p className="text-muted-foreground">No active ride requests at the moment.</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    )}
+    
+    {!isDriverOnline && !activeDriverRide && (
+        <Card>
+          <CardHeader>
+              <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
+          </CardHeader>
+          <CardContent>
+              <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+                  <p className="text-muted-foreground">Go online to see incoming ride requests.</p>
+              </div>
+          </CardContent>
+        </Card>
+    )}
+
+
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
+        <CardDescription>Manage your active ride.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {activeDriverRide ? (
+          <div className="p-4 border rounded-md shadow-sm space-y-3">
+              <div>
+                  <p className="font-semibold flex items-center">
+                      <User className="h-4 w-4 mr-2 text-primary" />
+                      Rider: {activeDriverRide.riderFirstName} {activeDriverRide.riderLastName}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">From: {activeDriverRide.pickupAddress}</p>
+                  <p className="text-sm text-muted-foreground">To: {activeDriverRide.destinationAddress}</p>
+                  <p className="text-sm flex items-center mt-1">
+                      <RideStatusIcon status={activeDriverRide.status} />
+                      <span className="ml-2 capitalize">{activeDriverRide.status.replace('_', ' ')}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                      Accepted: {format(activeDriverRide.updatedAt?.toDate() || activeDriverRide.createdAt.toDate(), 'PPpp')}
+                  </p>
+              </div>
+              <div className="flex space-x-2">
+                  {activeDriverRide.status === 'accepted' && (
+                      <Button 
+                          onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')}
+                          isLoading={isUpdatingRideStatus}
+                          disabled={isUpdatingRideStatus}
+                          className="flex-1"
+                      >
+                          <Navigation className="mr-2 h-4 w-4" /> Mark as In Progress
+                      </Button>
+                  )}
+                  {activeDriverRide.status === 'in_progress' && (
+                      <Button 
+                          onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')}
+                          isLoading={isUpdatingRideStatus}
+                          disabled={isUpdatingRideStatus}
+                          variant="default"
+                          className="flex-1 bg-green-600 hover:bg-green-700"
+                      >
+                          <CheckCircle2 className="mr-2 h-4 w-4" /> Complete Ride
+                      </Button>
+                  )}
+                  {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') && (
+                      <Button 
+                          onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')}
+                          isLoading={isUpdatingRideStatus}
+                          disabled={isUpdatingRideStatus}
+                          variant="destructive"
+                          className="flex-1"
+                      >
+                          <XCircle className="mr-2 h-4 w-4" /> Cancel Ride
+                      </Button>
+                  )}
+              </div>
+          </div>
+        ) : (
+          <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+            <p className="text-muted-foreground">You do not have an active ride.</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
+        <CardDescription>View your completed or cancelled trips and earnings.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {driverCompletedRides.length > 0 ? (
+            <ul className="space-y-3">
+              {driverCompletedRides.map(ride => renderRideListItem(ride, 'driver'))}
+            </ul>
+        ) : (
+          <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+              <p className="text-muted-foreground">Your trip history and earnings summary will appear here.</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  </>
+);
+
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -298,11 +623,10 @@ export default function DashboardPage() {
     const driverDocRef = doc(db, 'users', firebaseUser.uid);
 
     try {
-      // Ensure ride is still available (optional, but good practice)
       const rideSnap = await getDoc(rideDocRef);
       if (!rideSnap.exists() || rideSnap.data()?.status !== 'requested') {
         toast({ title: "Ride Unavailable", description: "This ride is no longer available.", variant: "destructive" });
-        setIncomingRides(prev => prev.filter(r => r.id !== ride.id)); // Refresh list
+        setIncomingRides(prev => prev.filter(r => r.id !== ride.id)); 
         return;
       }
 
@@ -320,9 +644,7 @@ export default function DashboardPage() {
         driverLastName: driverData.lastName || '',
         updatedAt: serverTimestamp(),
       });
-      // Optional: Update driver's status if needed, e.g., isBusy: true
-      // batch.update(driverDocRef, { isBusy: true }); 
-
+      
       await batch.commit();
       toast({ title: "Ride Accepted", description: `You've accepted the ride from ${ride.riderFirstName}.` });
     } catch (error) {
@@ -342,13 +664,12 @@ export default function DashboardPage() {
     try {
       let updateData: Partial<Ride> = { status: newStatus, updatedAt: serverTimestamp() as Timestamp };
       if (newStatus === 'completed') {
-        // Basic fare calculation (placeholder - could be improved with distance/time later)
-        updateData.fare = Math.floor(Math.random() * 25) + 10; // Random fare between $10 and $35
+        updateData.fare = Math.floor(Math.random() * 25) + 10; 
       }
-      await updateDoc(rideDocRef, updateData as DocumentData); // Using DocumentData for flexibility with serverTimestamp
+      await updateDoc(rideDocRef, updateData as DocumentData); 
       toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
       if (newStatus === 'completed' || newStatus === 'cancelled') {
-        setActiveDriverRide(null); // Clear active ride for driver
+        setActiveDriverRide(null); 
       }
     } catch (error) {
       console.error(`Error updating ride to ${newStatus}:`, error);
@@ -399,8 +720,6 @@ export default function DashboardPage() {
   }
 
   if (!firebaseUser || !userData) {
-    // This case should ideally be handled by the auth listener redirecting to /login
-    // But as a fallback:
     return (
       <div className="container mx-auto p-4 md:p-8">
         <p>Error loading user data or not authenticated. Please login.</p>
@@ -427,279 +746,32 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent className="space-y-6">
           {userData.userType === 'rider' && (
-            <>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Request a Ride</CardTitle>
-                  <CardDescription>Set your pickup and destination to find a ride.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={rideRequestForm.handleSubmit(handleRequestRide)} className="space-y-4">
-                    <div>
-                      <Label htmlFor="pickupAddress">Pickup Address</Label>
-                      <Input
-                        id="pickupAddress"
-                        placeholder="Enter pickup location"
-                        {...rideRequestForm.register('pickupAddress')}
-                        className="mt-1"
-                      />
-                      {rideRequestForm.formState.errors.pickupAddress && (
-                        <p className="text-sm text-destructive mt-1">{rideRequestForm.formState.errors.pickupAddress.message}</p>
-                      )}
-                    </div>
-                    <div>
-                      <Label htmlFor="destinationAddress">Destination Address</Label>
-                      <Input
-                        id="destinationAddress"
-                        placeholder="Enter destination"
-                        {...rideRequestForm.register('destinationAddress')}
-                        className="mt-1"
-                      />
-                      {rideRequestForm.formState.errors.destinationAddress && (
-                        <p className="text-sm text-destructive mt-1">{rideRequestForm.formState.errors.destinationAddress.message}</p>
-                      )}
-                    </div>
-                    <Button type="submit" className="w-full" isLoading={isSubmittingRideRequest} disabled={isSubmittingRideRequest}>
-                      <Navigation className="mr-2 h-4 w-4" />
-                      Find a Ride
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
-                  <CardDescription>Track your current ride requests and ongoing trips.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {activeRiderRides.length > 0 ? (
-                    <ul className="space-y-4">
-                      {activeRiderRides.map((ride) => (
-                        <li key={ride.id} className="p-4 border rounded-md shadow-sm">
-                          <div className="flex justify-between items-start">
-                            <div>
-                              <p className="font-semibold flex items-center">
-                                <MapPin className="h-4 w-4 mr-2 text-primary" /> To: {ride.destinationAddress}
-                              </p>
-                              <p className="text-sm text-muted-foreground mt-1">
-                                From: {ride.pickupAddress}
-                              </p>
-                              <p className="text-sm flex items-center mt-1">
-                                <RideStatusIcon status={ride.status} />
-                                <span className="ml-2 capitalize">{ride.status.replace('_', ' ')}</span>
-                              </p>
-                               {ride.driverFirstName && ride.status !== 'requested' && (
-                                <p className="text-sm text-muted-foreground mt-1 flex items-center">
-                                  <Car className="h-4 w-4 mr-2 text-gray-500"/> Driver: {ride.driverFirstName} {ride.driverLastName}
-                                </p>
-                               )}
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
-                              </p>
-                            </div>
-                            {/* Rider actions could go here, e.g., Cancel Ride if status is 'requested' */}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <div className="h-40 bg-muted rounded-md flex items-center justify-center">
-                       <p className="text-muted-foreground">No active rides at the moment.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
-                    <CardDescription>View your completed or cancelled rides.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {riderCompletedRides.length > 0 ? (
-                        <ul className="space-y-3">
-                            {riderCompletedRides.map(ride => renderRideListItem(ride, 'rider'))}
-                        </ul>
-                    ) : (
-                        <div className="h-40 bg-muted rounded-md flex items-center justify-center">
-                            <p className="text-muted-foreground">Your ride history will appear here.</p>
-                        </div>
-                    )}
-                </CardContent>
-              </Card>
-            </>
+            <RiderView
+              userData={userData}
+              rideRequestForm={rideRequestForm}
+              handleRequestRide={handleRequestRide}
+              isSubmittingRideRequest={isSubmittingRideRequest}
+              activeRiderRides={activeRiderRides}
+              riderCompletedRides={riderCompletedRides}
+              renderRideListItem={renderRideListItem}
+            />
           )}
 
           {userData.userType === 'driver' && (
-            <>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Driver Mode</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center space-x-2">
-                    <Switch
-                      id="online-status"
-                      checked={isDriverOnline}
-                      onCheckedChange={handleToggleOnlineStatus}
-                      disabled={isSubmittingOnlineStatus}
-                      aria-label={isDriverOnline ? "Go offline" : "Go online"}
-                    />
-                    <Label htmlFor="online-status" className="text-base">
-                      {isSubmittingOnlineStatus ? <Loader2 className="h-4 w-4 animate-spin inline-block mr-1" /> : null}
-                      {isDriverOnline ? 'You are Online' : 'You are Offline'}
-                    </Label>
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Toggle your availability to receive ride requests.
-                  </p>
-                </CardContent>
-              </Card>
-
-              {!activeDriverRide && isDriverOnline && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {incomingRides.length > 0 ? (
-                      <ul className="space-y-4">
-                        {incomingRides.map((ride) => (
-                          <li key={ride.id} className="p-4 border rounded-md shadow-sm">
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <p className="font-semibold flex items-center">
-                                  <User className="h-4 w-4 mr-2 text-primary" />
-                                  Rider: {ride.riderFirstName || 'N/A'} {ride.riderLastName}
-                                </p>
-                                <p className="text-sm text-muted-foreground mt-1">
-                                  From: {ride.pickupAddress}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  To: {ride.destinationAddress}
-                                </p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
-                                </p>
-                              </div>
-                              <Button 
-                                size="sm" 
-                                onClick={() => handleAcceptRide(ride)}
-                                isLoading={isAcceptingRide === ride.id}
-                                disabled={isAcceptingRide === ride.id || !!activeDriverRide}
-                              >
-                                Accept Ride
-                              </Button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <div className="h-48 bg-muted rounded-md flex items-center justify-center">
-                        <p className="text-muted-foreground">No active ride requests at the moment.</p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-              
-              {!isDriverOnline && !activeDriverRide && (
-                 <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="h-48 bg-muted rounded-md flex items-center justify-center">
-                            <p className="text-muted-foreground">Go online to see incoming ride requests.</p>
-                        </div>
-                    </CardContent>
-                 </Card>
-              )}
-
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
-                  <CardDescription>Manage your active ride.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {activeDriverRide ? (
-                    <div className="p-4 border rounded-md shadow-sm space-y-3">
-                        <div>
-                            <p className="font-semibold flex items-center">
-                                <User className="h-4 w-4 mr-2 text-primary" />
-                                Rider: {activeDriverRide.riderFirstName} {activeDriverRide.riderLastName}
-                            </p>
-                            <p className="text-sm text-muted-foreground mt-1">From: {activeDriverRide.pickupAddress}</p>
-                            <p className="text-sm text-muted-foreground">To: {activeDriverRide.destinationAddress}</p>
-                            <p className="text-sm flex items-center mt-1">
-                                <RideStatusIcon status={activeDriverRide.status} />
-                                <span className="ml-2 capitalize">{activeDriverRide.status.replace('_', ' ')}</span>
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-1">
-                                Accepted: {format(activeDriverRide.updatedAt?.toDate() || activeDriverRide.createdAt.toDate(), 'PPpp')}
-                            </p>
-                        </div>
-                        <div className="flex space-x-2">
-                            {activeDriverRide.status === 'accepted' && (
-                                <Button 
-                                    onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')}
-                                    isLoading={isUpdatingRideStatus}
-                                    disabled={isUpdatingRideStatus}
-                                    className="flex-1"
-                                >
-                                    <Navigation className="mr-2 h-4 w-4" /> Mark as In Progress
-                                </Button>
-                            )}
-                            {activeDriverRide.status === 'in_progress' && (
-                                <Button 
-                                    onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')}
-                                    isLoading={isUpdatingRideStatus}
-                                    disabled={isUpdatingRideStatus}
-                                    variant="default"
-                                    className="flex-1 bg-green-600 hover:bg-green-700"
-                                >
-                                    <CheckCircle2 className="mr-2 h-4 w-4" /> Complete Ride
-                                </Button>
-                            )}
-                             {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') && (
-                                <Button 
-                                    onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')}
-                                    isLoading={isUpdatingRideStatus}
-                                    disabled={isUpdatingRideStatus}
-                                    variant="destructive"
-                                    className="flex-1"
-                                >
-                                    <XCircle className="mr-2 h-4 w-4" /> Cancel Ride
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                  ) : (
-                    <div className="h-48 bg-muted rounded-md flex items-center justify-center">
-                      <p className="text-muted-foreground">You do not have an active ride.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
-                  <CardDescription>View your completed or cancelled trips and earnings.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {driverCompletedRides.length > 0 ? (
-                     <ul className="space-y-3">
-                        {driverCompletedRides.map(ride => renderRideListItem(ride, 'driver'))}
-                     </ul>
-                  ) : (
-                    <div className="h-40 bg-muted rounded-md flex items-center justify-center">
-                        <p className="text-muted-foreground">Your trip history and earnings summary will appear here.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </>
+            <DriverView
+              userData={userData}
+              isDriverOnline={isDriverOnline}
+              handleToggleOnlineStatus={handleToggleOnlineStatus}
+              isSubmittingOnlineStatus={isSubmittingOnlineStatus}
+              incomingRides={incomingRides}
+              handleAcceptRide={handleAcceptRide}
+              isAcceptingRide={isAcceptingRide}
+              activeDriverRide={activeDriverRide}
+              handleUpdateRideStatus={handleUpdateRideStatus}
+              isUpdatingRideStatus={isUpdatingRideStatus}
+              driverCompletedRides={driverCompletedRides}
+              renderRideListItem={renderRideListItem}
+            />
           )}
 
           {!userData.userType && (
@@ -710,5 +782,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
