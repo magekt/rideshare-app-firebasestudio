@@ -1,3 +1,4 @@
+
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CarFront, UserPlus } from 'lucide-react';
@@ -25,6 +26,7 @@ export default function HomePage() {
               height={300}
               className="rounded-lg shadow-md"
               data-ai-hint="city street cars"
+              priority // Added priority for LCP
             />
           </div>
           <p className="text-muted-foreground">
@@ -33,12 +35,12 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             <Button asChild size="lg" className="w-full sm:w-auto">
               <Link href="/login">
-                <CarFront className="mr-2" /> Login
+                <CarFront className="mr-2 h-5 w-5" /> Login
               </Link>
             </Button>
             <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
               <Link href="/signup">
-                <UserPlus className="mr-2" /> Sign Up
+                <UserPlus className="mr-2 h-5 w-5" /> Sign Up
               </Link>
             </Button>
           </div>
