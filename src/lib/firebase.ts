@@ -1,9 +1,7 @@
 // src/lib/firebase.ts
-import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth } from 'firebase/auth';
-import { getFirestore, Firestore } from 'firebase/firestore';
-// import { getFunctions, Functions } from 'firebase/functions';
-// import { getStorage, FirebaseStorage } from 'firebase/storage';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -25,10 +23,8 @@ if (!getApps().length) {
 
 const auth: Auth = getAuth(app);
 const db: Firestore = getFirestore(app);
-// const functions: Functions = getFunctions(app); // Uncomment if using Firebase Functions
-// const storage: FirebaseStorage = getStorage(app); // Uncomment if using Firebase Storage
 
-export { app, auth, db /*, functions, storage */ };
+export { app, auth, db };
 
 // Example of how to use environment variables for config:
 // Ensure you have a .env.local file with these variables:
