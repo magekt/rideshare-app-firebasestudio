@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { doc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, orderBy, Timestamp, Unsubscribe, DocumentData, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, orderBy, Timestamp, Unsubscribe, DocumentData, writeBatch, limit } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin } from 'lucide-react';
+import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History } from 'lucide-react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -25,13 +25,6 @@ interface UserData {
   userType?: 'rider' | 'driver';
   isOnline?: boolean;
 }
-
-const rideRequestSchema = z.object({
-  pickupAddress: z.string().min(5, 'Pickup address is too short'),
-  destinationAddress: z.string().min(5, 'Destination address is too short'),
-});
-
-type RideRequestFormValues = z.infer<typeof rideRequestSchema>;
 
 export interface Ride {
   id: string;
@@ -48,6 +41,13 @@ export interface Ride {
   fare?: number;
   updatedAt?: Timestamp;
 }
+
+const rideRequestSchema = z.object({
+  pickupAddress: z.string().min(5, 'Pickup address is too short'),
+  destinationAddress: z.string().min(5, 'Destination address is too short'),
+});
+
+type RideRequestFormValues = z.infer<typeof rideRequestSchema>;
 
 const RideStatusIcon: React.FC<{ status: Ride['status'] }> = ({ status }) => {
   switch (status) {
@@ -83,6 +83,9 @@ export default function DashboardPage() {
   const [activeDriverRide, setActiveDriverRide] = React.useState<Ride | null>(null);
   const [isUpdatingRideStatus, setIsUpdatingRideStatus] = React.useState(false);
 
+  const [riderCompletedRides, setRiderCompletedRides] = React.useState<Ride[]>([]);
+  const [driverCompletedRides, setDriverCompletedRides] = React.useState<Ride[]>([]);
+
 
   const rideRequestForm = useForm<RideRequestFormValues>({
     resolver: zodResolver(rideRequestSchema),
@@ -107,7 +110,7 @@ export default function DashboardPage() {
             }
           } else {
             toast({ title: "Error", description: "User data not found.", variant: "destructive" });
-            setUserData(null); // Ensure userData is null if not found
+            setUserData(null);
           }
         } catch (error) {
           console.error('Error fetching user data:', error);
@@ -128,7 +131,7 @@ export default function DashboardPage() {
   // Effect for fetching incoming ride requests for drivers
   React.useEffect(() => {
     let unsubscribeRides: Unsubscribe | undefined;
-    if (firebaseUser && userData?.userType === 'driver' && isDriverOnline) {
+    if (firebaseUser && userData?.userType === 'driver' && isDriverOnline && !activeDriverRide) {
       const ridesQuery = query(
         collection(db, 'rides'),
         where('status', '==', 'requested'),
@@ -145,7 +148,7 @@ export default function DashboardPage() {
       setIncomingRides([]);
     }
     return () => unsubscribeRides?.();
-  }, [firebaseUser, userData?.userType, isDriverOnline, toast]);
+  }, [firebaseUser, userData?.userType, isDriverOnline, activeDriverRide, toast]);
 
   // Effect for fetching active rides for RIDER
   React.useEffect(() => {
@@ -177,11 +180,11 @@ export default function DashboardPage() {
       const q = query(
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
-        where('status', 'in', ['accepted', 'in_progress'])
+        where('status', 'in', ['accepted', 'in_progress']),
+        limit(1) // A driver should only have one active ride
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         if (!snapshot.empty) {
-          // A driver should only have one active ride (accepted or in_progress)
           const ride = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as Ride;
           setActiveDriverRide(ride);
         } else {
@@ -197,38 +200,86 @@ export default function DashboardPage() {
     return () => unsubscribe?.();
   }, [firebaseUser, userData?.userType, toast]);
 
+  // Effect for fetching COMPLETED/CANCELLED rides for RIDER (Ride History)
+  React.useEffect(() => {
+    let unsubscribe: Unsubscribe | undefined;
+    if (firebaseUser && userData?.userType === 'rider') {
+      const q = query(
+        collection(db, 'rides'),
+        where('riderId', '==', firebaseUser.uid),
+        where('status', 'in', ['completed', 'cancelled']),
+        orderBy('updatedAt', 'desc'), // Order by when the ride was last updated (completed/cancelled time)
+        limit(10) // Limit to last 10 for performance
+      );
+      unsubscribe = onSnapshot(q, (snapshot) => {
+        const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
+        setRiderCompletedRides(rides);
+      }, (error) => {
+        console.error("Error fetching rider's ride history:", error);
+        toast({ title: "Error", description: "Could not fetch your ride history.", variant: "destructive" });
+      });
+    } else {
+      setRiderCompletedRides([]);
+    }
+    return () => unsubscribe?.();
+  }, [firebaseUser, userData?.userType, toast]);
+
+  // Effect for fetching COMPLETED/CANCELLED rides for DRIVER (Trip History)
+  React.useEffect(() => {
+    let unsubscribe: Unsubscribe | undefined;
+    if (firebaseUser && userData?.userType === 'driver') {
+      const q = query(
+        collection(db, 'rides'),
+        where('driverId', '==', firebaseUser.uid),
+        where('status', 'in', ['completed', 'cancelled']),
+        orderBy('updatedAt', 'desc'), // Order by when the ride was last updated
+        limit(10) // Limit to last 10 for performance
+      );
+      unsubscribe = onSnapshot(q, (snapshot) => {
+        const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
+        setDriverCompletedRides(rides);
+      }, (error) => {
+        console.error("Error fetching driver's trip history:", error);
+        toast({ title: "Error", description: "Could not fetch your trip history.", variant: "destructive" });
+      });
+    } else {
+      setDriverCompletedRides([]);
+    }
+    return () => unsubscribe?.();
+  }, [firebaseUser, userData?.userType, toast]);
+
 
   const handleToggleOnlineStatus = async (checked: boolean) => {
     if (!firebaseUser || userData?.userType !== 'driver') return;
     setIsSubmittingOnlineStatus(true);
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
-      await updateDoc(userDocRef, { isOnline: checked });
+      await updateDoc(userDocRef, { isOnline: checked, updatedAt: serverTimestamp() });
       setIsDriverOnline(checked);
       toast({ title: "Status Updated", description: `You are now ${checked ? 'online' : 'offline'}.` });
     } catch (error) {
       console.error('Error updating online status:', error);
       toast({ title: "Update Failed", description: "Could not update your online status.", variant: "destructive" });
-      setIsDriverOnline(!checked);
+      setIsDriverOnline(!checked); // Revert UI on error
     } finally {
       setIsSubmittingOnlineStatus(false);
     }
   };
 
   const handleRequestRide: SubmitHandler<RideRequestFormValues> = async (data) => {
-    if (!firebaseUser || userData?.userType !== 'rider') return;
+    if (!firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      const newRide: Omit<Ride, 'id' | 'driverFirstName' | 'driverLastName' | 'fare' | 'updatedAt'> = {
+      const newRideData: Omit<Ride, 'id' | 'driverId' | 'driverFirstName' | 'driverLastName' | 'fare' | 'updatedAt'> = {
         riderId: firebaseUser.uid,
-        riderFirstName: userData?.firstName || 'N/A',
-        riderLastName: userData?.lastName || '',
+        riderFirstName: userData.firstName || 'Rider',
+        riderLastName: userData.lastName || '',
         pickupAddress: data.pickupAddress,
         destinationAddress: data.destinationAddress,
         status: 'requested' as const,
         createdAt: serverTimestamp() as Timestamp,
       };
-      await addDoc(collection(db, 'rides'), newRide);
+      await addDoc(collection(db, 'rides'), newRideData);
       toast({ title: "Ride Requested", description: "We're looking for a driver for you!" });
       rideRequestForm.reset();
     } catch (error) {
@@ -240,13 +291,21 @@ export default function DashboardPage() {
   };
 
   const handleAcceptRide = async (ride: Ride) => {
-    if (!firebaseUser || !userData || userData.userType !== 'driver') return;
+    if (!firebaseUser || !userData || userData.userType !== 'driver' || activeDriverRide) return;
     setIsAcceptingRide(ride.id);
     
     const rideDocRef = doc(db, 'rides', ride.id);
     const driverDocRef = doc(db, 'users', firebaseUser.uid);
 
     try {
+      // Ensure ride is still available (optional, but good practice)
+      const rideSnap = await getDoc(rideDocRef);
+      if (!rideSnap.exists() || rideSnap.data()?.status !== 'requested') {
+        toast({ title: "Ride Unavailable", description: "This ride is no longer available.", variant: "destructive" });
+        setIncomingRides(prev => prev.filter(r => r.id !== ride.id)); // Refresh list
+        return;
+      }
+
       const driverDocSnap = await getDoc(driverDocRef);
       if (!driverDocSnap.exists()) {
         throw new Error("Driver data not found.");
@@ -276,17 +335,17 @@ export default function DashboardPage() {
   
   const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
     if (!firebaseUser || !userData || userData.userType !== 'driver' || !activeDriverRide) return;
-    if (activeDriverRide.id !== rideId) return; // Ensure updating the correct ride
+    if (activeDriverRide.id !== rideId) return;
 
     setIsUpdatingRideStatus(true);
     const rideDocRef = doc(db, 'rides', rideId);
     try {
       let updateData: Partial<Ride> = { status: newStatus, updatedAt: serverTimestamp() as Timestamp };
       if (newStatus === 'completed') {
-        // Basic fare calculation (placeholder)
-        updateData.fare = Math.floor(Math.random() * 20) + 5; // Random fare between $5 and $25
+        // Basic fare calculation (placeholder - could be improved with distance/time later)
+        updateData.fare = Math.floor(Math.random() * 25) + 10; // Random fare between $10 and $35
       }
-      await updateDoc(rideDocRef, updateData);
+      await updateDoc(rideDocRef, updateData as DocumentData); // Using DocumentData for flexibility with serverTimestamp
       toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
       if (newStatus === 'completed' || newStatus === 'cancelled') {
         setActiveDriverRide(null); // Clear active ride for driver
@@ -299,6 +358,37 @@ export default function DashboardPage() {
     }
   };
 
+  const renderRideListItem = (ride: Ride, userType: 'rider' | 'driver') => (
+    <li key={ride.id} className="p-4 border rounded-md shadow-sm space-y-1">
+      <div className="flex justify-between items-start">
+        <div className="flex-grow">
+          <p className="font-semibold flex items-center">
+            <MapPin className="h-4 w-4 mr-2 text-primary" /> To: {ride.destinationAddress}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            From: {ride.pickupAddress}
+          </p>
+        </div>
+        <div className="flex items-center text-sm">
+            <RideStatusIcon status={ride.status} />
+            <span className="ml-2 capitalize">{ride.status.replace('_', ' ')}</span>
+        </div>
+      </div>
+      <div className="text-xs text-muted-foreground space-y-0.5">
+        {userType === 'rider' && ride.driverFirstName && (
+            <p className="flex items-center"><Car className="h-3 w-3 mr-1.5"/> Driver: {ride.driverFirstName} {ride.driverLastName}</p>
+        )}
+        {userType === 'driver' && ride.riderFirstName && (
+            <p className="flex items-center"><User className="h-3 w-3 mr-1.5"/> Rider: {ride.riderFirstName} {ride.riderLastName}</p>
+        )}
+        <p>Date: {format(ride.updatedAt?.toDate() || ride.createdAt.toDate(), 'PPpp')}</p>
+        {ride.status === 'completed' && ride.fare && (
+            <p>Fare: ${ride.fare.toFixed(2)}</p>
+        )}
+      </div>
+    </li>
+  );
+
 
   if (isLoading) {
     return (
@@ -309,9 +399,12 @@ export default function DashboardPage() {
   }
 
   if (!firebaseUser || !userData) {
+    // This case should ideally be handled by the auth listener redirecting to /login
+    // But as a fallback:
     return (
       <div className="container mx-auto p-4 md:p-8">
-        <p>Error loading user data or not authenticated. Redirecting to login...</p>
+        <p>Error loading user data or not authenticated. Please login.</p>
+        <Button onClick={() => router.push('/login')} className="mt-2">Go to Login</Button>
       </div>
     );
   }
@@ -375,7 +468,7 @@ export default function DashboardPage() {
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>My Active Rides</CardTitle>
+                  <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
                   <CardDescription>Track your current ride requests and ongoing trips.</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -397,7 +490,7 @@ export default function DashboardPage() {
                               </p>
                                {ride.driverFirstName && ride.status !== 'requested' && (
                                 <p className="text-sm text-muted-foreground mt-1 flex items-center">
-                                  <Car className="h-4 w-4 mr-2 text-gray-500"/> Driver: {ride.driverFirstName}
+                                  <Car className="h-4 w-4 mr-2 text-gray-500"/> Driver: {ride.driverFirstName} {ride.driverLastName}
                                 </p>
                                )}
                               <p className="text-xs text-muted-foreground mt-1">
@@ -411,9 +504,26 @@ export default function DashboardPage() {
                     </ul>
                   ) : (
                     <div className="h-40 bg-muted rounded-md flex items-center justify-center">
-                       <p className="text-muted-foreground">Your active ride activity will appear here.</p>
+                       <p className="text-muted-foreground">No active rides at the moment.</p>
                     </div>
                   )}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
+                    <CardDescription>View your completed or cancelled rides.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {riderCompletedRides.length > 0 ? (
+                        <ul className="space-y-3">
+                            {riderCompletedRides.map(ride => renderRideListItem(ride, 'rider'))}
+                        </ul>
+                    ) : (
+                        <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+                            <p className="text-muted-foreground">Your ride history will appear here.</p>
+                        </div>
+                    )}
                 </CardContent>
               </Card>
             </>
@@ -445,62 +555,70 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
 
-              {!activeDriverRide && (
+              {!activeDriverRide && isDriverOnline && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>Incoming Ride Requests</CardTitle>
+                    <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {isDriverOnline ? (
-                      incomingRides.length > 0 ? (
-                        <ul className="space-y-4">
-                          {incomingRides.map((ride) => (
-                            <li key={ride.id} className="p-4 border rounded-md shadow-sm">
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <p className="font-semibold flex items-center">
-                                    <User className="h-4 w-4 mr-2 text-primary" />
-                                    Rider: {ride.riderFirstName} {ride.riderLastName}
-                                  </p>
-                                  <p className="text-sm text-muted-foreground mt-1">
-                                    From: {ride.pickupAddress}
-                                  </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    To: {ride.destinationAddress}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground mt-1">
-                                    Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
-                                  </p>
-                                </div>
-                                <Button 
-                                  size="sm" 
-                                  onClick={() => handleAcceptRide(ride)}
-                                  isLoading={isAcceptingRide === ride.id}
-                                  disabled={isAcceptingRide === ride.id || !!activeDriverRide} // Disable if already has active ride
-                                >
-                                  Accept Ride
-                                </Button>
+                    {incomingRides.length > 0 ? (
+                      <ul className="space-y-4">
+                        {incomingRides.map((ride) => (
+                          <li key={ride.id} className="p-4 border rounded-md shadow-sm">
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <p className="font-semibold flex items-center">
+                                  <User className="h-4 w-4 mr-2 text-primary" />
+                                  Rider: {ride.riderFirstName || 'N/A'} {ride.riderLastName}
+                                </p>
+                                <p className="text-sm text-muted-foreground mt-1">
+                                  From: {ride.pickupAddress}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  To: {ride.destinationAddress}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
+                                </p>
                               </div>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <div className="h-48 bg-muted rounded-md flex items-center justify-center">
-                          <p className="text-muted-foreground">No active ride requests at the moment.</p>
-                        </div>
-                      )
+                              <Button 
+                                size="sm" 
+                                onClick={() => handleAcceptRide(ride)}
+                                isLoading={isAcceptingRide === ride.id}
+                                disabled={isAcceptingRide === ride.id || !!activeDriverRide}
+                              >
+                                Accept Ride
+                              </Button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
                     ) : (
-                       <div className="h-48 bg-muted rounded-md flex items-center justify-center">
-                          <p className="text-muted-foreground">Go online to see incoming ride requests.</p>
-                        </div>
+                      <div className="h-48 bg-muted rounded-md flex items-center justify-center">
+                        <p className="text-muted-foreground">No active ride requests at the moment.</p>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
               )}
+              
+              {!isDriverOnline && !activeDriverRide && (
+                 <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="h-48 bg-muted rounded-md flex items-center justify-center">
+                            <p className="text-muted-foreground">Go online to see incoming ride requests.</p>
+                        </div>
+                    </CardContent>
+                 </Card>
+              )}
+
 
               <Card>
                 <CardHeader>
-                  <CardTitle>My Current Ride</CardTitle>
+                  <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
                   <CardDescription>Manage your active ride.</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -518,7 +636,7 @@ export default function DashboardPage() {
                                 <span className="ml-2 capitalize">{activeDriverRide.status.replace('_', ' ')}</span>
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                                Accepted: {activeDriverRide.updatedAt ? format(activeDriverRide.updatedAt.toDate(), 'PPpp') : format(activeDriverRide.createdAt.toDate(), 'PPpp')}
+                                Accepted: {format(activeDriverRide.updatedAt?.toDate() || activeDriverRide.createdAt.toDate(), 'PPpp')}
                             </p>
                         </div>
                         <div className="flex space-x-2">
@@ -566,12 +684,19 @@ export default function DashboardPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Trip History & Earnings</CardTitle>
+                  <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
+                  <CardDescription>View your completed or cancelled trips and earnings.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-32 bg-muted rounded-md flex items-center justify-center">
-                    <p className="text-muted-foreground">Your trip history and earnings summary will appear here.</p>
-                  </div>
+                  {driverCompletedRides.length > 0 ? (
+                     <ul className="space-y-3">
+                        {driverCompletedRides.map(ride => renderRideListItem(ride, 'driver'))}
+                     </ul>
+                  ) : (
+                    <div className="h-40 bg-muted rounded-md flex items-center justify-center">
+                        <p className="text-muted-foreground">Your trip history and earnings summary will appear here.</p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </>
@@ -585,3 +710,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
