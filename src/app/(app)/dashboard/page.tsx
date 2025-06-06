@@ -4,24 +4,32 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { UserCircle, Loader2 } from 'lucide-react'; // Added Loader2
+import { UserCircle, Loader2 } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
 
 interface UserData {
   firstName?: string;
   lastName?: string;
   email?: string;
   userType?: 'rider' | 'driver';
+  isOnline?: boolean; // Added for drivers
   // Add other fields as necessary
 }
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [firebaseUser, setFirebaseUser] = React.useState<FirebaseUser | null>(null);
   const [userData, setUserData] = React.useState<UserData | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [isDriverOnline, setIsDriverOnline] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
+
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -31,26 +39,58 @@ export default function DashboardPage() {
           const userDocRef = doc(db, 'users', currentUser.uid);
           const userDocSnap = await getDoc(userDocRef);
           if (userDocSnap.exists()) {
-            setUserData(userDocSnap.data() as UserData);
+            const fetchedData = userDocSnap.data() as UserData;
+            setUserData(fetchedData);
+            if (fetchedData.userType === 'driver') {
+              setIsDriverOnline(fetchedData.isOnline || false);
+            }
           } else {
             console.error('No such user document!');
-            // Handle case where user exists in Auth but not Firestore
-            // For now, treat as an error or incomplete profile
-            setUserData(null); 
+            setUserData(null);
           }
         } catch (error) {
           console.error('Error fetching user data:', error);
           setUserData(null);
+          toast({
+            title: "Error",
+            description: "Could not fetch user data.",
+            variant: "destructive",
+          });
         }
       } else {
-        // No user is signed in.
         router.push('/login');
       }
       setIsLoading(false);
     });
 
     return () => unsubscribe();
-  }, [router]);
+  }, [router, toast]);
+
+  const handleToggleOnlineStatus = async (checked: boolean) => {
+    if (!firebaseUser || userData?.userType !== 'driver') return;
+
+    setIsSubmitting(true);
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    try {
+      await updateDoc(userDocRef, { isOnline: checked });
+      setIsDriverOnline(checked);
+      toast({
+        title: "Status Updated",
+        description: `You are now ${checked ? 'online' : 'offline'}.`,
+      });
+    } catch (error) {
+      console.error('Error updating online status:', error);
+      toast({
+        title: "Update Failed",
+        description: "Could not update your online status. Please try again.",
+        variant: "destructive",
+      });
+      // Revert optimistic update on error
+      setIsDriverOnline(!checked);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -61,7 +101,6 @@ export default function DashboardPage() {
   }
 
   if (!firebaseUser || !userData) {
-    // This case should ideally be handled by the redirect or a more specific error UI
     return (
       <div className="container mx-auto p-4 md:p-8">
         <p>Error loading user data or not authenticated.</p>
@@ -94,7 +133,6 @@ export default function DashboardPage() {
             <div className="space-y-4">
               <h3 className="text-xl font-semibold">Ready for a ride?</h3>
               <p>Use the map to set your pickup and destination.</p>
-              {/* Placeholder for Map component and ride request form */}
               <div className="h-64 bg-muted rounded-md flex items-center justify-center">
                 <p className="text-muted-foreground">Map and Ride Request Form will be here.</p>
               </div>
@@ -102,12 +140,32 @@ export default function DashboardPage() {
           )}
 
           {userData.userType === 'driver' && (
-            <div className="space-y-4">
-              <h3 className="text-xl font-semibold">Driver Mode</h3>
-              <p>Toggle your availability and manage incoming ride requests.</p>
-              {/* Placeholder for Driver controls */}
-              <div className="h-64 bg-muted rounded-md flex items-center justify-center">
-                <p className="text-muted-foreground">Driver Controls (Online/Offline, Requests) will be here.</p>
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-xl font-semibold">Driver Mode</h3>
+                <div className="flex items-center space-x-2 mt-2">
+                  <Switch
+                    id="online-status"
+                    checked={isDriverOnline}
+                    onCheckedChange={handleToggleOnlineStatus}
+                    disabled={isSubmitting}
+                    aria-label={isDriverOnline ? "Go offline" : "Go online"}
+                  />
+                  <Label htmlFor="online-status" className="text-base">
+                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin inline-block mr-1" /> : null}
+                    {isDriverOnline ? 'You are Online' : 'You are Offline'}
+                  </Label>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Toggle your availability to receive ride requests.
+                </p>
+              </div>
+
+              <div>
+                <h4 className="text-lg font-semibold">Incoming Ride Requests</h4>
+                 <div className="mt-2 h-48 bg-muted rounded-md flex items-center justify-center">
+                  <p className="text-muted-foreground">Ride requests will appear here.</p>
+                </div>
               </div>
             </div>
           )}
