@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
-import { doc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, orderBy, Timestamp, Unsubscribe, DocumentData, writeBatch, limit } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, orderBy, Timestamp, Unsubscribe, DocumentData, writeBatch, limit, FieldValue } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,12 +34,25 @@ export interface Ride {
   pickupAddress: string;
   destinationAddress: string;
   status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
-  createdAt: Timestamp;
+  createdAt: Timestamp; // Is a Firestore Timestamp when read
   driverId?: string;
   driverFirstName?: string;
   driverLastName?: string;
   fare?: number;
-  updatedAt?: Timestamp;
+  updatedAt?: Timestamp; // Is a Firestore Timestamp when read
+}
+
+// Specific type for data used when creating a new ride document
+interface RideCreationData {
+  riderId: string;
+  riderFirstName?: string;
+  riderLastName?: string;
+  pickupAddress: string;
+  destinationAddress: string;
+  status: 'requested';
+  createdAt: FieldValue; // For serverTimestamp()
+  fare?: number;
+  // driverId, driverFirstName, driverLastName, updatedAt are not set at creation
 }
 
 const rideRequestSchema = z.object({
@@ -265,6 +278,9 @@ const DriverView: React.FC<DriverViewProps> = ({
                       <p className="text-sm text-muted-foreground">
                         To: {ride.destinationAddress}
                       </p>
+                       {ride.fare && (
+                        <p className="text-sm text-muted-foreground">Fare: ${ride.fare.toFixed(2)}</p>
+                      )}
                       <p className="text-xs text-muted-foreground mt-1">
                         Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
                       </p>
@@ -319,6 +335,9 @@ const DriverView: React.FC<DriverViewProps> = ({
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">From: {activeDriverRide.pickupAddress}</p>
                   <p className="text-sm text-muted-foreground">To: {activeDriverRide.destinationAddress}</p>
+                  {activeDriverRide.fare && (
+                    <p className="text-sm text-muted-foreground">Fare: ${activeDriverRide.fare.toFixed(2)}</p>
+                  )}
                   <p className="text-sm flex items-center mt-1">
                       <RideStatusIcon status={activeDriverRide.status} />
                       <span className="ml-2 capitalize">{activeDriverRide.status.replace('_', ' ')}</span>
@@ -533,8 +552,8 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), // Order by when the ride was last updated (completed/cancelled time)
-        limit(10) // Limit to last 10 for performance
+        orderBy('updatedAt', 'desc'), 
+        limit(10) 
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
@@ -557,8 +576,8 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), // Order by when the ride was last updated
-        limit(10) // Limit to last 10 for performance
+        orderBy('updatedAt', 'desc'), 
+        limit(10) 
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
@@ -595,16 +614,20 @@ export default function DashboardPage() {
     if (!firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      const newRideData: Omit<Ride, 'id' | 'driverId' | 'driverFirstName' | 'driverLastName' | 'fare' | 'updatedAt'> = {
+      // Simple placeholder fare calculation: base fare + factor of address lengths
+      const calculatedFare = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
+      
+      const newRideEntry: RideCreationData = {
         riderId: firebaseUser.uid,
         riderFirstName: userData.firstName || 'Rider',
         riderLastName: userData.lastName || '',
         pickupAddress: data.pickupAddress,
         destinationAddress: data.destinationAddress,
         status: 'requested' as const,
-        createdAt: serverTimestamp() as Timestamp,
+        createdAt: serverTimestamp(),
+        fare: parseFloat(calculatedFare.toFixed(2)),
       };
-      await addDoc(collection(db, 'rides'), newRideData);
+      await addDoc(collection(db, 'rides'), newRideEntry);
       toast({ title: "Ride Requested", description: "We're looking for a driver for you!" });
       rideRequestForm.reset();
     } catch (error) {
@@ -663,9 +686,10 @@ export default function DashboardPage() {
     const rideDocRef = doc(db, 'rides', rideId);
     try {
       let updateData: Partial<Ride> = { status: newStatus, updatedAt: serverTimestamp() as Timestamp };
-      if (newStatus === 'completed') {
-        updateData.fare = Math.floor(Math.random() * 25) + 10; 
-      }
+      // Fare is now set at ride creation, so no need to set it here randomly.
+      // if (newStatus === 'completed') {
+      //   // updateData.fare = Math.floor(Math.random() * 25) + 10; // Removed mock fare
+      // }
       await updateDoc(rideDocRef, updateData as DocumentData); 
       toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
       if (newStatus === 'completed' || newStatus === 'cancelled') {
@@ -782,3 +806,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
