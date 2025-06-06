@@ -131,6 +131,7 @@ const RiderView: React.FC<RiderViewProps> = ({
               <p className="text-sm text-destructive mt-1">{rideRequestForm.formState.errors.destinationAddress.message}</p>
             )}
           </div>
+          {/* Placeholder for map integration will go here eventually */}
           <Button type="submit" className="w-full" isLoading={isSubmittingRideRequest} disabled={isSubmittingRideRequest}>
             <Navigation className="mr-2 h-4 w-4" />
             Find a Ride
@@ -686,10 +687,7 @@ export default function DashboardPage() {
     const rideDocRef = doc(db, 'rides', rideId);
     try {
       let updateData: Partial<Ride> = { status: newStatus, updatedAt: serverTimestamp() as Timestamp };
-      // Fare is now set at ride creation, so no need to set it here randomly.
-      // if (newStatus === 'completed') {
-      //   // updateData.fare = Math.floor(Math.random() * 25) + 10; // Removed mock fare
-      // }
+      
       await updateDoc(rideDocRef, updateData as DocumentData); 
       toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
       if (newStatus === 'completed' || newStatus === 'cancelled') {
