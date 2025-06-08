@@ -34,15 +34,16 @@ export interface Ride {
   pickupAddress: string;
   destinationAddress: string;
   status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
-  createdAt: Timestamp; // Is a Firestore Timestamp when read
+  createdAt: Timestamp;
   driverId?: string;
   driverFirstName?: string;
   driverLastName?: string;
-  fare?: number;
-  updatedAt?: Timestamp; // Is a Firestore Timestamp when read
+  fare: number; // Total amount rider pays
+  driverEarnings: number; // Amount driver receives
+  appCommission: number; // Amount app creator receives
+  updatedAt?: Timestamp;
 }
 
-// Specific type for data used when creating a new ride document
 interface RideCreationData {
   riderId: string;
   riderFirstName?: string;
@@ -50,9 +51,10 @@ interface RideCreationData {
   pickupAddress: string;
   destinationAddress: string;
   status: 'requested';
-  createdAt: FieldValue; // For serverTimestamp()
-  fare?: number;
-  // driverId, driverFirstName, driverLastName, updatedAt are not set at creation
+  createdAt: FieldValue;
+  fare: number; // Total amount rider pays
+  driverEarnings: number; // Amount driver receives
+  appCommission: number; // Amount app creator receives
 }
 
 const rideRequestSchema = z.object({
@@ -79,7 +81,6 @@ const RideStatusIcon: React.FC<{ status: Ride['status'] }> = ({ status }) => {
   }
 };
 
-// Props for RiderView
 interface RiderViewProps {
   userData: UserData;
   rideRequestForm: UseFormReturn<RideRequestFormValues>;
@@ -161,6 +162,9 @@ const RiderView: React.FC<RiderViewProps> = ({
                     <p className="text-sm text-muted-foreground mt-1">
                       From: {ride.pickupAddress}
                     </p>
+                     {ride.fare && (
+                        <p className="text-sm text-muted-foreground mt-1">Est. Fare: ${ride.fare.toFixed(2)}</p>
+                      )}
                     <p className="text-sm flex items-center mt-1">
                       <RideStatusIcon status={ride.status} />
                       <span className="ml-2 capitalize">{ride.status.replace('_', ' ')}</span>
@@ -217,7 +221,6 @@ const RiderView: React.FC<RiderViewProps> = ({
   </>
 );
 
-// Props for DriverView
 interface DriverViewProps {
   userData: UserData;
   isDriverOnline: boolean;
@@ -294,15 +297,15 @@ const DriverView: React.FC<DriverViewProps> = ({
                       <p className="text-sm text-muted-foreground">
                         To: {ride.destinationAddress}
                       </p>
-                       {ride.fare && (
-                        <p className="text-sm text-muted-foreground">Fare: ${ride.fare.toFixed(2)}</p>
+                       {ride.driverEarnings && (
+                        <p className="text-sm text-muted-foreground">Potential Earnings: ${ride.driverEarnings.toFixed(2)}</p>
                       )}
                       <p className="text-xs text-muted-foreground mt-1">
                         Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
                       </p>
                     </div>
-                    <Button 
-                      size="sm" 
+                    <Button
+                      size="sm"
                       onClick={() => handleAcceptRide(ride)}
                       isLoading={isAcceptingRide === ride.id}
                       disabled={isAcceptingRide === ride.id || !!activeDriverRide}
@@ -321,7 +324,7 @@ const DriverView: React.FC<DriverViewProps> = ({
         </CardContent>
       </Card>
     )}
-    
+
     {!isDriverOnline && !activeDriverRide && (
         <Card>
           <CardHeader>
@@ -334,7 +337,6 @@ const DriverView: React.FC<DriverViewProps> = ({
           </CardContent>
         </Card>
     )}
-
 
     <Card>
       <CardHeader>
@@ -351,8 +353,8 @@ const DriverView: React.FC<DriverViewProps> = ({
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">From: {activeDriverRide.pickupAddress}</p>
                   <p className="text-sm text-muted-foreground">To: {activeDriverRide.destinationAddress}</p>
-                  {activeDriverRide.fare && (
-                    <p className="text-sm text-muted-foreground">Fare: ${activeDriverRide.fare.toFixed(2)}</p>
+                  {activeDriverRide.driverEarnings && (
+                    <p className="text-sm text-muted-foreground">Your Earnings: ${activeDriverRide.driverEarnings.toFixed(2)}</p>
                   )}
                   <p className="text-sm flex items-center mt-1">
                       <RideStatusIcon status={activeDriverRide.status} />
@@ -364,7 +366,7 @@ const DriverView: React.FC<DriverViewProps> = ({
               </div>
               <div className="flex space-x-2">
                   {activeDriverRide.status === 'accepted' && (
-                      <Button 
+                      <Button
                           onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')}
                           isLoading={isUpdatingRideStatus}
                           disabled={isUpdatingRideStatus}
@@ -374,7 +376,7 @@ const DriverView: React.FC<DriverViewProps> = ({
                       </Button>
                   )}
                   {activeDriverRide.status === 'in_progress' && (
-                      <Button 
+                      <Button
                           onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')}
                           isLoading={isUpdatingRideStatus}
                           disabled={isUpdatingRideStatus}
@@ -385,7 +387,7 @@ const DriverView: React.FC<DriverViewProps> = ({
                       </Button>
                   )}
                   {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') && (
-                      <Button 
+                      <Button
                           onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')}
                           isLoading={isUpdatingRideStatus}
                           disabled={isUpdatingRideStatus}
@@ -425,7 +427,6 @@ const DriverView: React.FC<DriverViewProps> = ({
   </>
 );
 
-
 export default function DashboardPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -435,7 +436,7 @@ export default function DashboardPage() {
   const [isDriverOnline, setIsDriverOnline] = React.useState(false);
   const [isSubmittingOnlineStatus, setIsSubmittingOnlineStatus] = React.useState(false);
   const [isSubmittingRideRequest, setIsSubmittingRideRequest] = React.useState(false);
-  
+
   const [incomingRides, setIncomingRides] = React.useState<Ride[]>([]);
   const [isAcceptingRide, setIsAcceptingRide] = React.useState<string | null>(null);
 
@@ -444,10 +445,8 @@ export default function DashboardPage() {
   const [isUpdatingRideStatus, setIsUpdatingRideStatus] = React.useState(false);
   const [isCancellingRide, setIsCancellingRide] = React.useState<string | null>(null);
 
-
   const [riderCompletedRides, setRiderCompletedRides] = React.useState<Ride[]>([]);
   const [driverCompletedRides, setDriverCompletedRides] = React.useState<Ride[]>([]);
-
 
   const rideRequestForm = useForm<RideRequestFormValues>({
     resolver: zodResolver(rideRequestSchema),
@@ -490,7 +489,6 @@ export default function DashboardPage() {
     return () => unsubscribeAuth();
   }, [router, toast]);
 
-  // Effect for fetching incoming ride requests for drivers
   React.useEffect(() => {
     let unsubscribeRides: Unsubscribe | undefined;
     if (firebaseUser && userData?.userType === 'driver' && isDriverOnline && !activeDriverRide) {
@@ -512,7 +510,6 @@ export default function DashboardPage() {
     return () => unsubscribeRides?.();
   }, [firebaseUser, userData?.userType, isDriverOnline, activeDriverRide, toast]);
 
-  // Effect for fetching active rides for RIDER
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
     if (firebaseUser && userData?.userType === 'rider') {
@@ -535,7 +532,6 @@ export default function DashboardPage() {
     return () => unsubscribe?.();
   }, [firebaseUser, userData?.userType, toast]);
 
-  // Effect for fetching active ride for DRIVER
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
     if (firebaseUser && userData?.userType === 'driver') {
@@ -543,7 +539,7 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['accepted', 'in_progress']),
-        limit(1) // A driver should only have one active ride
+        limit(1)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         if (!snapshot.empty) {
@@ -562,7 +558,6 @@ export default function DashboardPage() {
     return () => unsubscribe?.();
   }, [firebaseUser, userData?.userType, toast]);
 
-  // Effect for fetching COMPLETED/CANCELLED rides for RIDER (Ride History)
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
     if (firebaseUser && userData?.userType === 'rider') {
@@ -570,8 +565,8 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), 
-        limit(10) 
+        orderBy('updatedAt', 'desc'),
+        limit(10)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
@@ -586,7 +581,6 @@ export default function DashboardPage() {
     return () => unsubscribe?.();
   }, [firebaseUser, userData?.userType, toast]);
 
-  // Effect for fetching COMPLETED/CANCELLED rides for DRIVER (Trip History)
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
     if (firebaseUser && userData?.userType === 'driver') {
@@ -594,8 +588,8 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), 
-        limit(10) 
+        orderBy('updatedAt', 'desc'),
+        limit(10)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
@@ -610,7 +604,6 @@ export default function DashboardPage() {
     return () => unsubscribe?.();
   }, [firebaseUser, userData?.userType, toast]);
 
-
   const handleToggleOnlineStatus = async (checked: boolean) => {
     if (!firebaseUser || userData?.userType !== 'driver') return;
     setIsSubmittingOnlineStatus(true);
@@ -622,7 +615,7 @@ export default function DashboardPage() {
     } catch (error) {
       console.error('Error updating online status:', error);
       toast({ title: "Update Failed", description: "Could not update your online status.", variant: "destructive" });
-      setIsDriverOnline(!checked); // Revert UI on error
+      setIsDriverOnline(!checked);
     } finally {
       setIsSubmittingOnlineStatus(false);
     }
@@ -632,8 +625,12 @@ export default function DashboardPage() {
     if (!firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      const calculatedFare = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
-      
+      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
+      const commissionPercentage = 0.01; // 1%
+      const calculatedAppCommission = parseFloat((rideBaseCost * commissionPercentage).toFixed(2));
+      const calculatedTotalFareForRider = parseFloat((rideBaseCost + calculatedAppCommission).toFixed(2));
+      const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2));
+
       const newRideEntry: RideCreationData = {
         riderId: firebaseUser.uid,
         riderFirstName: userData.firstName || 'Rider',
@@ -642,7 +639,9 @@ export default function DashboardPage() {
         destinationAddress: data.destinationAddress,
         status: 'requested' as const,
         createdAt: serverTimestamp(),
-        fare: parseFloat(calculatedFare.toFixed(2)),
+        fare: calculatedTotalFareForRider,
+        driverEarnings: calculatedDriverEarnings,
+        appCommission: calculatedAppCommission,
       };
       await addDoc(collection(db, 'rides'), newRideEntry);
       toast({ title: "Ride Requested", description: "We're looking for a driver for you!" });
@@ -658,7 +657,7 @@ export default function DashboardPage() {
   const handleAcceptRide = async (ride: Ride) => {
     if (!firebaseUser || !userData || userData.userType !== 'driver' || activeDriverRide) return;
     setIsAcceptingRide(ride.id);
-    
+
     const rideDocRef = doc(db, 'rides', ride.id);
     const driverDocRef = doc(db, 'users', firebaseUser.uid);
 
@@ -666,7 +665,7 @@ export default function DashboardPage() {
       const rideSnap = await getDoc(rideDocRef);
       if (!rideSnap.exists() || rideSnap.data()?.status !== 'requested') {
         toast({ title: "Ride Unavailable", description: "This ride is no longer available.", variant: "destructive" });
-        setIncomingRides(prev => prev.filter(r => r.id !== ride.id)); 
+        setIncomingRides(prev => prev.filter(r => r.id !== ride.id));
         return;
       }
 
@@ -684,7 +683,7 @@ export default function DashboardPage() {
         driverLastName: driverData.lastName || '',
         updatedAt: serverTimestamp(),
       });
-      
+
       await batch.commit();
       toast({ title: "Ride Accepted", description: `You've accepted the ride from ${ride.riderFirstName}.` });
     } catch (error) {
@@ -694,7 +693,7 @@ export default function DashboardPage() {
       setIsAcceptingRide(null);
     }
   };
-  
+
   const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
     if (!firebaseUser || !userData || userData.userType !== 'driver' || !activeDriverRide) return;
     if (activeDriverRide.id !== rideId) return;
@@ -703,11 +702,11 @@ export default function DashboardPage() {
     const rideDocRef = doc(db, 'rides', rideId);
     try {
       let updateData: Partial<Ride> = { status: newStatus, updatedAt: serverTimestamp() as Timestamp };
-      
-      await updateDoc(rideDocRef, updateData as DocumentData); 
+
+      await updateDoc(rideDocRef, updateData as DocumentData);
       toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
       if (newStatus === 'completed' || newStatus === 'cancelled') {
-        setActiveDriverRide(null); 
+        setActiveDriverRide(null);
       }
     } catch (error) {
       console.error(`Error updating ride to ${newStatus}:`, error);
@@ -719,7 +718,7 @@ export default function DashboardPage() {
 
   const handleCancelRideByRider = async (rideId: string) => {
     if (!firebaseUser || userData?.userType !== 'rider') return;
-    
+
     const rideToCancel = activeRiderRides.find(ride => ride.id === rideId);
     if (!rideToCancel || (rideToCancel.status !== 'requested' && rideToCancel.status !== 'accepted')) {
       toast({ title: "Cannot Cancel", description: "This ride cannot be cancelled at its current stage.", variant: "destructive" });
@@ -766,13 +765,15 @@ export default function DashboardPage() {
             <p className="flex items-center"><User className="h-3 w-3 mr-1.5"/> Rider: {ride.riderFirstName} {ride.riderLastName}</p>
         )}
         <p>Date: {format(ride.updatedAt?.toDate() || ride.createdAt.toDate(), 'PPpp')}</p>
-        {ride.status === 'completed' && ride.fare && (
-            <p>Fare: ${ride.fare.toFixed(2)}</p>
+        {ride.status === 'completed' && userType === 'rider' && ride.fare && (
+            <p>Total Fare: ${ride.fare.toFixed(2)}</p>
+        )}
+        {ride.status === 'completed' && userType === 'driver' && ride.driverEarnings && (
+            <p>Your Earnings: ${ride.driverEarnings.toFixed(2)}</p>
         )}
       </div>
     </li>
   );
-
 
   if (isLoading) {
     return (
@@ -847,7 +848,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
-
-    
