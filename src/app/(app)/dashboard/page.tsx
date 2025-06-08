@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History } from 'lucide-react';
+import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History, CreditCard, Banknote } from 'lucide-react';
 import { useForm, SubmitHandler, UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -24,6 +24,10 @@ interface UserData {
   email?: string;
   userType?: 'rider' | 'driver';
   isOnline?: boolean;
+  paymentMethodOnFile?: boolean;
+  paymentMethodDisplay?: string;
+  payoutAccountOnFile?: boolean;
+  payoutAccountDisplay?: string;
 }
 
 export interface Ride {
@@ -52,9 +56,9 @@ interface RideCreationData {
   destinationAddress: string;
   status: 'requested';
   createdAt: FieldValue;
-  fare: number; // Total amount rider pays
-  driverEarnings: number; // Amount driver receives
-  appCommission: number; // Amount app creator receives
+  fare: number; 
+  driverEarnings: number; 
+  appCommission: number; 
 }
 
 const rideRequestSchema = z.object({
@@ -200,6 +204,18 @@ const RiderView: React.FC<RiderViewProps> = ({
           </div>
         )}
       </CardContent>
+    </Card>
+     <Card>
+        <CardHeader>
+            <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" />Payment Method</CardTitle>
+        </CardHeader>
+        <CardContent>
+            {userData.paymentMethodOnFile && userData.paymentMethodDisplay ? (
+                <p>Your primary payment method is: <span className="font-semibold">{userData.paymentMethodDisplay}</span>.</p>
+            ) : (
+                <p className="text-muted-foreground">No payment method on file. Please add one in Settings (Coming Soon).</p>
+            )}
+        </CardContent>
     </Card>
     <Card>
       <CardHeader>
@@ -408,6 +424,19 @@ const DriverView: React.FC<DriverViewProps> = ({
     </Card>
 
     <Card>
+        <CardHeader>
+            <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" />Payout Settings</CardTitle>
+        </CardHeader>
+        <CardContent>
+            {userData.payoutAccountOnFile && userData.payoutAccountDisplay ? (
+                <p>Your earnings are paid out to: <span className="font-semibold">{userData.payoutAccountDisplay}</span>.</p>
+            ) : (
+                <p className="text-muted-foreground">No payout account configured. Please add one in Settings (Coming Soon).</p>
+            )}
+        </CardContent>
+    </Card>
+
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
         <CardDescription>View your completed or cancelled trips and earnings.</CardDescription>
@@ -464,7 +493,14 @@ export default function DashboardPage() {
           const userDocRef = doc(db, 'users', currentUser.uid);
           const userDocSnap = await getDoc(userDocRef);
           if (userDocSnap.exists()) {
-            const fetchedData = userDocSnap.data() as UserData;
+            let fetchedData = userDocSnap.data() as UserData;
+            // Simulate payment info if not present - FOR DEMO ONLY
+            if (fetchedData.userType === 'rider' && fetchedData.paymentMethodOnFile === undefined) {
+              fetchedData = { ...fetchedData, paymentMethodOnFile: true, paymentMethodDisplay: 'Visa **** **** **** 1234' };
+            }
+            if (fetchedData.userType === 'driver' && fetchedData.payoutAccountOnFile === undefined) {
+              fetchedData = { ...fetchedData, payoutAccountOnFile: true, payoutAccountDisplay: 'Bank Account ****5678' };
+            }
             setUserData(fetchedData);
             if (fetchedData.userType === 'driver') {
               setIsDriverOnline(fetchedData.isOnline || false);
@@ -625,11 +661,13 @@ export default function DashboardPage() {
     if (!firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
+      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05; // Example base cost
       const commissionPercentage = 0.01; // 1%
+      
       const calculatedAppCommission = parseFloat((rideBaseCost * commissionPercentage).toFixed(2));
-      const calculatedTotalFareForRider = parseFloat((rideBaseCost + calculatedAppCommission).toFixed(2));
       const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2));
+      const calculatedTotalFareForRider = parseFloat((calculatedDriverEarnings + calculatedAppCommission).toFixed(2));
+
 
       const newRideEntry: RideCreationData = {
         riderId: firebaseUser.uid,
@@ -702,9 +740,24 @@ export default function DashboardPage() {
     const rideDocRef = doc(db, 'rides', rideId);
     try {
       let updateData: Partial<Ride> = { status: newStatus, updatedAt: serverTimestamp() as Timestamp };
+      
+      const rideDataSnap = await getDoc(rideDocRef);
+      const currentRideData = rideDataSnap.data() as Ride;
 
       await updateDoc(rideDocRef, updateData as DocumentData);
-      toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
+      
+      if (newStatus === 'completed') {
+         const riderPaymentDisplay = userData.paymentMethodDisplay || "your payment method"; 
+         // Note: userData here is driver's data. We'd need rider's payment info for rider's toast.
+         // For now, the driver gets a generic earnings message.
+        toast({ title: "Ride Completed!", description: `Your earnings of $${currentRideData.driverEarnings.toFixed(2)} will be processed to ${userData.payoutAccountDisplay || 'your account'}.` });
+         // For the rider, a separate notification mechanism or webhook would typically inform them of the charge.
+         // Simulating a generic rider message if we had their data:
+         // toast({ title: "Ride Completed!", description: `Your payment method ${riderPaymentDisplay} has been charged $${currentRideData.fare.toFixed(2)}.`});
+      } else {
+        toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
+      }
+
       if (newStatus === 'completed' || newStatus === 'cancelled') {
         setActiveDriverRide(null);
       }
