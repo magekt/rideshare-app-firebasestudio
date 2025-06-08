@@ -1,9 +1,10 @@
+
 // src/lib/firebase.ts
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
-const firebaseConfig = {
+const firebaseConfigValues = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
@@ -13,25 +14,32 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID, // Optional
 };
 
-// Initialize Firebase
-let app: FirebaseApp;
-if (!getApps().length) {
-  app = initializeApp(firebaseConfig);
+let app: FirebaseApp | null = null;
+let auth: Auth | null = null;
+let db: Firestore | null = null;
+let isFirebaseConfigured = false;
+
+if (
+  firebaseConfigValues.apiKey &&
+  firebaseConfigValues.authDomain &&
+  firebaseConfigValues.projectId
+) {
+  try {
+    if (typeof window !== "undefined") { // Ensure Firebase is initialized only on the client-side where it's used
+      app = !getApps().length ? initializeApp(firebaseConfigValues) : getApp();
+      auth = getAuth(app);
+      db = getFirestore(app);
+      isFirebaseConfigured = true;
+    }
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
+    // isFirebaseConfigured remains false
+    // app, auth, db remain null
+  }
 } else {
-  app = getApp();
+  console.warn(
+    "Firebase configuration is missing or incomplete. Essential values (API Key, Auth Domain, Project ID) must be set in environment variables (e.g., .env.local or Studio project linking)."
+  );
 }
 
-const auth: Auth = getAuth(app);
-const db: Firestore = getFirestore(app);
-
-export { app, auth, db };
-
-// Example of how to use environment variables for config:
-// Ensure you have a .env.local file with these variables:
-// NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSy...
-// NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your-project-id.firebaseapp.com
-// NEXT_PUBLIC_FIREBASE_PROJECT_ID=your-project-id
-// NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your-project-id.appspot.com
-// NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=1234567890
-// NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef1234567890
-// NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=G-ABCDEFGHIJ (optional)
+export { app, auth, db, isFirebaseConfigured, firebaseConfigValues };

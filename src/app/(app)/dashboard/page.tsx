@@ -5,7 +5,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, orderBy, Timestamp, Unsubscribe, DocumentData, writeBatch, limit, FieldValue } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+import { auth, db, isFirebaseConfigured, firebaseConfigValues } from '@/lib/firebase'; // Updated import
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,9 +56,9 @@ interface RideCreationData {
   destinationAddress: string;
   status: 'requested';
   createdAt: FieldValue;
-  fare: number; 
-  driverEarnings: number; 
-  appCommission: number; 
+  fare: number;
+  driverEarnings: number;
+  appCommission: number;
 }
 
 const rideRequestSchema = z.object({
@@ -486,15 +486,36 @@ export default function DashboardPage() {
   });
 
   React.useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setIsLoading(false);
+      console.warn("Dashboard: Firebase not configured. Auth features will be limited.");
+      // The user will be redirected to /login if firebaseUser remains null,
+      // and /login will show the "Firebase Not Configured" message.
+      // No need to return early here, let the auth state handle redirection.
+    }
+    // Ensure auth is not null before passing to onAuthStateChanged
+    if (!auth) {
+         setFirebaseUser(null); // Ensure firebaseUser is cleared if auth is not available
+         setUserData(null);
+         setIsLoading(false);
+         router.push('/login'); // Or show a specific message on dashboard
+         return;
+    }
+
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setFirebaseUser(currentUser);
+        if (!db) { // Check if db is initialized
+            toast({ title: "Error", description: "Firestore is not initialized.", variant: "destructive" });
+            setUserData(null);
+            setIsLoading(false);
+            return;
+        }
         try {
           const userDocRef = doc(db, 'users', currentUser.uid);
           const userDocSnap = await getDoc(userDocRef);
           if (userDocSnap.exists()) {
             let fetchedData = userDocSnap.data() as UserData;
-            // Simulate payment info if not present - FOR DEMO ONLY
             if (fetchedData.userType === 'rider' && fetchedData.paymentMethodOnFile === undefined) {
               fetchedData = { ...fetchedData, paymentMethodOnFile: true, paymentMethodDisplay: 'Visa **** **** **** 1234' };
             }
@@ -521,13 +542,12 @@ export default function DashboardPage() {
       }
       setIsLoading(false);
     });
-
     return () => unsubscribeAuth();
-  }, [router, toast]);
+  }, [router, toast]); // Removed auth and db from deps as their null/non-null state is handled inside
 
   React.useEffect(() => {
     let unsubscribeRides: Unsubscribe | undefined;
-    if (firebaseUser && userData?.userType === 'driver' && isDriverOnline && !activeDriverRide) {
+    if (isFirebaseConfigured && db && firebaseUser && userData?.userType === 'driver' && isDriverOnline && !activeDriverRide) {
       const ridesQuery = query(
         collection(db, 'rides'),
         where('status', '==', 'requested'),
@@ -544,11 +564,11 @@ export default function DashboardPage() {
       setIncomingRides([]);
     }
     return () => unsubscribeRides?.();
-  }, [firebaseUser, userData?.userType, isDriverOnline, activeDriverRide, toast]);
+  }, [firebaseUser, userData?.userType, isDriverOnline, activeDriverRide, toast, db, isFirebaseConfigured]);
 
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
-    if (firebaseUser && userData?.userType === 'rider') {
+    if (isFirebaseConfigured && db && firebaseUser && userData?.userType === 'rider') {
       const q = query(
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
@@ -566,11 +586,11 @@ export default function DashboardPage() {
       setActiveRiderRides([]);
     }
     return () => unsubscribe?.();
-  }, [firebaseUser, userData?.userType, toast]);
+  }, [firebaseUser, userData?.userType, toast, db, isFirebaseConfigured]);
 
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
-    if (firebaseUser && userData?.userType === 'driver') {
+    if (isFirebaseConfigured && db && firebaseUser && userData?.userType === 'driver') {
       const q = query(
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
@@ -592,11 +612,11 @@ export default function DashboardPage() {
       setActiveDriverRide(null);
     }
     return () => unsubscribe?.();
-  }, [firebaseUser, userData?.userType, toast]);
+  }, [firebaseUser, userData?.userType, toast, db, isFirebaseConfigured]);
 
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
-    if (firebaseUser && userData?.userType === 'rider') {
+    if (isFirebaseConfigured && db && firebaseUser && userData?.userType === 'rider') {
       const q = query(
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
@@ -615,11 +635,11 @@ export default function DashboardPage() {
       setRiderCompletedRides([]);
     }
     return () => unsubscribe?.();
-  }, [firebaseUser, userData?.userType, toast]);
+  }, [firebaseUser, userData?.userType, toast, db, isFirebaseConfigured]);
 
   React.useEffect(() => {
     let unsubscribe: Unsubscribe | undefined;
-    if (firebaseUser && userData?.userType === 'driver') {
+    if (isFirebaseConfigured && db && firebaseUser && userData?.userType === 'driver') {
       const q = query(
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
@@ -638,10 +658,11 @@ export default function DashboardPage() {
       setDriverCompletedRides([]);
     }
     return () => unsubscribe?.();
-  }, [firebaseUser, userData?.userType, toast]);
+  }, [firebaseUser, userData?.userType, toast, db, isFirebaseConfigured]);
+
 
   const handleToggleOnlineStatus = async (checked: boolean) => {
-    if (!firebaseUser || userData?.userType !== 'driver') return;
+    if (!isFirebaseConfigured || !db || !firebaseUser || userData?.userType !== 'driver') return;
     setIsSubmittingOnlineStatus(true);
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
@@ -658,16 +679,15 @@ export default function DashboardPage() {
   };
 
   const handleRequestRide: SubmitHandler<RideRequestFormValues> = async (data) => {
-    if (!firebaseUser || !userData || userData.userType !== 'rider') return;
+    if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05; // Example base cost
-      const commissionPercentage = 0.01; // 1%
-      
+      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
+      const commissionPercentage = 0.01;
+
       const calculatedAppCommission = parseFloat((rideBaseCost * commissionPercentage).toFixed(2));
       const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2));
       const calculatedTotalFareForRider = parseFloat((calculatedDriverEarnings + calculatedAppCommission).toFixed(2));
-
 
       const newRideEntry: RideCreationData = {
         riderId: firebaseUser.uid,
@@ -693,7 +713,7 @@ export default function DashboardPage() {
   };
 
   const handleAcceptRide = async (ride: Ride) => {
-    if (!firebaseUser || !userData || userData.userType !== 'driver' || activeDriverRide) return;
+    if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'driver' || activeDriverRide) return;
     setIsAcceptingRide(ride.id);
 
     const rideDocRef = doc(db, 'rides', ride.id);
@@ -733,27 +753,21 @@ export default function DashboardPage() {
   };
 
   const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
-    if (!firebaseUser || !userData || userData.userType !== 'driver' || !activeDriverRide) return;
+    if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'driver' || !activeDriverRide) return;
     if (activeDriverRide.id !== rideId) return;
 
     setIsUpdatingRideStatus(true);
     const rideDocRef = doc(db, 'rides', rideId);
     try {
       let updateData: Partial<Ride> = { status: newStatus, updatedAt: serverTimestamp() as Timestamp };
-      
+
       const rideDataSnap = await getDoc(rideDocRef);
       const currentRideData = rideDataSnap.data() as Ride;
 
       await updateDoc(rideDocRef, updateData as DocumentData);
-      
+
       if (newStatus === 'completed') {
-         const riderPaymentDisplay = userData.paymentMethodDisplay || "your payment method"; 
-         // Note: userData here is driver's data. We'd need rider's payment info for rider's toast.
-         // For now, the driver gets a generic earnings message.
         toast({ title: "Ride Completed!", description: `Your earnings of $${currentRideData.driverEarnings.toFixed(2)} will be processed to ${userData.payoutAccountDisplay || 'your account'}.` });
-         // For the rider, a separate notification mechanism or webhook would typically inform them of the charge.
-         // Simulating a generic rider message if we had their data:
-         // toast({ title: "Ride Completed!", description: `Your payment method ${riderPaymentDisplay} has been charged $${currentRideData.fare.toFixed(2)}.`});
       } else {
         toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
       }
@@ -770,7 +784,7 @@ export default function DashboardPage() {
   };
 
   const handleCancelRideByRider = async (rideId: string) => {
-    if (!firebaseUser || userData?.userType !== 'rider') return;
+    if (!isFirebaseConfigured || !db ||!firebaseUser || userData?.userType !== 'rider') return;
 
     const rideToCancel = activeRiderRides.find(ride => ride.id === rideId);
     if (!rideToCancel || (rideToCancel.status !== 'requested' && rideToCancel.status !== 'accepted')) {
@@ -828,6 +842,41 @@ export default function DashboardPage() {
     </li>
   );
 
+   if (!isFirebaseConfigured && !isLoading) { // Check this only after initial loading attempt
+    return (
+      <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
+        <Card className="w-full max-w-lg text-center">
+          <CardHeader>
+            <CardTitle className="text-2xl text-destructive">Firebase Not Configured</CardTitle>
+             <CardDescription>
+               The application cannot connect to Firebase. This might be because the Firebase Studio environment is not linked to a Firebase project, or environment variables (e.g., in <code>.env.local</code>) are missing or incorrect.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+             <p className="text-muted-foreground">
+              Please ensure your Firebase project credentials (API Key, Auth Domain, Project ID) are correctly set up.
+              If using Firebase Studio, ensure it's properly linked to a Firebase project.
+              If running locally, check your <code>.env.local</code> file.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              After configuring, you might need to restart your development server or refresh the Studio environment.
+            </p>
+            {/* <details className="mt-4 text-xs text-left bg-muted p-2 rounded">
+              <summary>Current Configuration (for debugging)</summary>
+              <pre className="overflow-x-auto whitespace-pre-wrap">
+                {JSON.stringify(firebaseConfigValues, null, 2)}
+              </pre>
+            </details> */}
+          </CardContent>
+          <CardFooter>
+            <Button onClick={() => router.push('/')} className="w-full">Go to Homepage</Button>
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
+
+
   if (isLoading) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
@@ -837,9 +886,12 @@ export default function DashboardPage() {
   }
 
   if (!firebaseUser || !userData) {
+     // This case should ideally be covered by the auth listener redirecting to /login,
+     // or the !isFirebaseConfigured block above.
+     // If it's reached, it implies an issue post-auth or with data fetching.
     return (
       <div className="container mx-auto p-4 md:p-8">
-        <p>Error loading user data or not authenticated. Please login.</p>
+        <p>Loading user data or not authenticated. If the problem persists, ensure Firebase is configured correctly.</p>
         <Button onClick={() => router.push('/login')} className="mt-2">Go to Login</Button>
       </div>
     );

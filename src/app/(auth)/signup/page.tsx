@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { auth, db } from "@/lib/firebase";
+import { auth, db, isFirebaseConfigured, firebaseConfigValues } from "@/lib/firebase";
 
 const signupSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -47,8 +47,52 @@ export default function SignupPage() {
     },
   });
 
+  if (!isFirebaseConfigured) {
+    return (
+      <div className="flex items-center justify-center min-h-[calc(100vh-var(--header-height)-2rem)] p-4">
+        <Card className="w-full max-w-lg text-center">
+          <CardHeader>
+            <CardTitle className="text-2xl text-destructive">Firebase Not Configured</CardTitle>
+            <CardDescription>
+              The application cannot connect to Firebase. This might be because the Firebase Studio environment is not linked to a Firebase project, or environment variables (e.g., in <code>.env.local</code>) are missing or incorrect.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">
+              Please ensure your Firebase project credentials (API Key, Auth Domain, Project ID) are correctly set up.
+              If using Firebase Studio, ensure it's properly linked to a Firebase project.
+              If running locally, check your <code>.env.local</code> file.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              After configuring, you might need to restart your development server or refresh the Studio environment.
+            </p>
+            {/* <details className="mt-4 text-xs text-left bg-muted p-2 rounded">
+              <summary>Current Configuration (for debugging)</summary>
+              <pre className="overflow-x-auto whitespace-pre-wrap">
+                {JSON.stringify(firebaseConfigValues, null, 2)}
+              </pre>
+            </details> */}
+          </CardContent>
+           <CardFooter>
+             <Button onClick={() => router.push('/')} className="w-full">Go to Homepage</Button>
+           </CardFooter>
+        </Card>
+      </div>
+    );
+  }
+
   const onSubmit = async (data: SignupFormValues) => {
     setIsLoading(true);
+    if (!auth || !db) {
+      toast({
+        title: "Initialization Error",
+        description: "Firebase is not properly initialized. Cannot create account.",
+        variant: "destructive",
+      });
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
@@ -61,7 +105,7 @@ export default function SignupPage() {
         phone: data.phone || "",
         userType: data.userType,
         createdAt: serverTimestamp(),
-        isOnline: data.userType === 'driver' ? false : undefined, // Initialize isOnline for drivers
+        isOnline: data.userType === 'driver' ? false : undefined,
       });
 
       toast({
@@ -71,9 +115,15 @@ export default function SignupPage() {
       router.push("/dashboard");
     } catch (error: any) {
       console.error("Signup error:", error);
+      let description = "An unexpected error occurred. Please try again.";
+      if (error.code === 'auth/api-key-not-valid') {
+        description = "Firebase API Key is not valid. Please check your Firebase project configuration.";
+      } else if (error.message) {
+        description = error.message;
+      }
       toast({
         title: "Signup Failed",
-        description: error.message || "An unexpected error occurred. Please try again.",
+        description: description,
         variant: "destructive",
       });
     } finally {
@@ -190,7 +240,7 @@ export default function SignupPage() {
               />
             </CardContent>
             <CardFooter className="flex flex-col gap-4">
-              <Button type="submit" className="w-full" isLoading={isLoading}>
+              <Button type="submit" className="w-full" isLoading={isLoading} disabled={!isFirebaseConfigured || isLoading}>
                 Create account
               </Button>
               <div className="text-center text-sm text-muted-foreground">
