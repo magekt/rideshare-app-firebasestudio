@@ -88,6 +88,8 @@ interface RiderViewProps {
   activeRiderRides: Ride[];
   riderCompletedRides: Ride[];
   renderRideListItem: (ride: Ride, userType: 'rider' | 'driver') => JSX.Element;
+  handleCancelRideByRider: (rideId: string) => Promise<void>;
+  isCancellingRide: string | null;
 }
 
 const RiderView: React.FC<RiderViewProps> = ({
@@ -98,6 +100,8 @@ const RiderView: React.FC<RiderViewProps> = ({
   activeRiderRides,
   riderCompletedRides,
   renderRideListItem,
+  handleCancelRideByRider,
+  isCancellingRide,
 }) => (
   <>
     <Card>
@@ -170,7 +174,18 @@ const RiderView: React.FC<RiderViewProps> = ({
                       Requested: {ride.createdAt ? format(ride.createdAt.toDate(), 'PPpp') : 'N/A'}
                     </p>
                   </div>
-                  {/* Rider actions could go here, e.g., Cancel Ride if status is 'requested' */}
+                  {(ride.status === 'requested' || ride.status === 'accepted') && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleCancelRideByRider(ride.id)}
+                      isLoading={isCancellingRide === ride.id}
+                      disabled={isCancellingRide === ride.id}
+                    >
+                      <XCircle className="mr-2 h-4 w-4" />
+                      Cancel Ride
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
@@ -427,6 +442,8 @@ export default function DashboardPage() {
   const [activeRiderRides, setActiveRiderRides] = React.useState<Ride[]>([]);
   const [activeDriverRide, setActiveDriverRide] = React.useState<Ride | null>(null);
   const [isUpdatingRideStatus, setIsUpdatingRideStatus] = React.useState(false);
+  const [isCancellingRide, setIsCancellingRide] = React.useState<string | null>(null);
+
 
   const [riderCompletedRides, setRiderCompletedRides] = React.useState<Ride[]>([]);
   const [driverCompletedRides, setDriverCompletedRides] = React.useState<Ride[]>([]);
@@ -615,7 +632,6 @@ export default function DashboardPage() {
     if (!firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      // Simple placeholder fare calculation: base fare + factor of address lengths
       const calculatedFare = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
       
       const newRideEntry: RideCreationData = {
@@ -701,6 +717,31 @@ export default function DashboardPage() {
     }
   };
 
+  const handleCancelRideByRider = async (rideId: string) => {
+    if (!firebaseUser || userData?.userType !== 'rider') return;
+    
+    const rideToCancel = activeRiderRides.find(ride => ride.id === rideId);
+    if (!rideToCancel || (rideToCancel.status !== 'requested' && rideToCancel.status !== 'accepted')) {
+      toast({ title: "Cannot Cancel", description: "This ride cannot be cancelled at its current stage.", variant: "destructive" });
+      return;
+    }
+
+    setIsCancellingRide(rideId);
+    const rideDocRef = doc(db, 'rides', rideId);
+    try {
+      await updateDoc(rideDocRef, {
+        status: 'cancelled' as const,
+        updatedAt: serverTimestamp(),
+      });
+      toast({ title: "Ride Cancelled", description: "Your ride request has been cancelled." });
+    } catch (error) {
+      console.error('Error cancelling ride by rider:', error);
+      toast({ title: "Cancellation Failed", description: "Could not cancel your ride. Please try again.", variant: "destructive" });
+    } finally {
+      setIsCancellingRide(null);
+    }
+  };
+
   const renderRideListItem = (ride: Ride, userType: 'rider' | 'driver') => (
     <li key={ride.id} className="p-4 border rounded-md shadow-sm space-y-1">
       <div className="flex justify-between items-start">
@@ -776,6 +817,8 @@ export default function DashboardPage() {
               activeRiderRides={activeRiderRides}
               riderCompletedRides={riderCompletedRides}
               renderRideListItem={renderRideListItem}
+              handleCancelRideByRider={handleCancelRideByRider}
+              isCancellingRide={isCancellingRide}
             />
           )}
 
@@ -804,5 +847,7 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
