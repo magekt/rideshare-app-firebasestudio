@@ -1,6 +1,6 @@
 
 import type { Metadata } from 'next';
-import { GeistSans, GeistMono } from 'geist/font/sans'; // Corrected path for GeistSans
+import { GeistSans } from 'geist/font/sans';
 // import { GeistMono } from 'geist/font/mono'; // GeistMono if used separately, ensure 'geist' is installed
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
@@ -22,15 +22,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // Use className from geistSans.variable if you are using it for the whole app
-    // For GeistMono, add geistMono.variable similarly if needed.
     <html lang="en" className={`${geistSans.variable}`}>
       <body className="antialiased flex flex-col min-h-screen">
         <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 h-[var(--header-height)]">
-          <div className="container flex h-full max-w-screen-2xl items-center justify-between">
+          <div className="container flex h-full max-w-screen-2xl items-center justify-between px-4 md:px-6">
             <Link href="/" className="flex items-center space-x-2">
               <Car className="h-6 w-6 text-primary" />
-              <span className="font-bold sm:inline-block text-xl">
+              <span className="font-bold sm:inline-block text-lg md:text-xl">
                 RideShare App
               </span>
             </Link>
