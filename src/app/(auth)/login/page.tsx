@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import FirebaseNotConfiguredCard from "@/components/FirebaseNotConfiguredCard";
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -40,27 +41,7 @@ export default function LoginPage() {
   if (!isFirebaseConfigured) {
     return (
       <div className="flex items-center justify-center min-h-[calc(100vh-var(--header-height)-2rem)] p-4">
-        <Card className="w-full max-w-lg text-center">
-          <CardHeader>
-            <CardTitle className="text-2xl text-destructive">Firebase Not Configured</CardTitle>
-            <CardDescription>
-              The application cannot connect to Firebase. This usually means the Firebase Studio environment is not linked to a Firebase project, or essential environment variables (e.g., <code>NEXT_PUBLIC_FIREBASE_API_KEY</code> in <code>.env.local</code>) are missing or incorrect.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">
-              To resolve this:
-            </p>
-            <ul className="list-disc list-inside text-muted-foreground space-y-1 mt-2 text-sm text-left">
-              <li>If using Firebase Studio, ensure it's properly linked to an active Firebase project.</li>
-              <li>If running locally, verify your <code>.env.local</code> file contains the correct Firebase project credentials (API Key, Auth Domain, Project ID, etc.).</li>
-              <li>Restart your development server or refresh the Studio environment after making changes.</li>
-            </ul>
-          </CardContent>
-           <CardFooter>
-             <Button onClick={() => router.push('/')} className="w-full">Go to Homepage</Button>
-           </CardFooter>
-        </Card>
+        <FirebaseNotConfiguredCard onGoHome={() => router.push('/')} />
       </div>
     );
   }
@@ -85,10 +66,10 @@ export default function LoginPage() {
       router.push("/dashboard");
     } catch (error: any) {
       console.error("Login error:", error);
-      let description = "Invalid email or password. Please try again.";
+      let description = "An unexpected error occurred. Please try again.";
       if (error.code === 'auth/api-key-not-valid') {
         description = "Firebase API Key is not valid. Please check your Firebase project configuration.";
-      } else if (error.code === 'auth/invalid-credential') {
+      } else if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
         description = "Invalid email or password. Please check your credentials and try again.";
       } else if (error.message) {
         description = error.message;
@@ -141,7 +122,7 @@ export default function LoginPage() {
               />
             </CardContent>
             <CardFooter className="flex flex-col gap-4">
-              <Button type="submit" className="w-full" isLoading={isLoading} disabled={!isFirebaseConfigured || isLoading}>
+              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading}>
                 Sign in
               </Button>
               <div className="text-center text-sm text-muted-foreground">
