@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History, CreditCard, Banknote } from 'lucide-react';
+import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History, CreditCard, Banknote, AlertTriangle } from 'lucide-react';
 import { useForm, SubmitHandler, UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 
 interface UserData {
+  uid: string;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -29,6 +30,7 @@ interface UserData {
   paymentMethodDisplay?: string;
   payoutAccountOnFile?: boolean;
   payoutAccountDisplay?: string;
+  createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
 
@@ -44,9 +46,9 @@ export interface Ride {
   driverId?: string;
   driverFirstName?: string;
   driverLastName?: string;
-  fare: number; 
-  driverEarnings: number; 
-  appCommission: number; 
+  fare: number;
+  driverEarnings: number;
+  appCommission: number;
   updatedAt?: Timestamp;
 }
 
@@ -464,6 +466,7 @@ export default function DashboardPage() {
   const { toast } = useToast();
   const [firebaseUser, setFirebaseUser] = React.useState<FirebaseUser | null>(null);
   const [userData, setUserData] = React.useState<UserData | null>(null);
+  const [userDataError, setUserDataError] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isDriverOnline, setIsDriverOnline] = React.useState(false);
   const [isSubmittingOnlineStatus, setIsSubmittingOnlineStatus] = React.useState(false);
@@ -489,25 +492,27 @@ export default function DashboardPage() {
   });
 
   React.useEffect(() => {
+    setUserDataError(null); // Reset error on each auth attempt/change
     if (!isFirebaseConfigured) {
       setIsLoading(false);
-      return; 
+      return;
     }
 
     if (!auth) {
-      console.error("Dashboard: Firebase auth object is unexpectedly null despite configuration. This should not happen if isFirebaseConfigured is true.");
+      console.error("Dashboard: Firebase auth object is unexpectedly null despite configuration.");
       toast({ title: "Critical Error", description: "Firebase authentication service is unavailable. Please contact support.", variant: "destructive" });
       setIsLoading(false);
-      router.push('/login');
+      router.push('/login'); // Should ideally not happen if isFirebaseConfigured is true
       return;
     }
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setFirebaseUser(currentUser);
-        if (!db) { 
+        if (!db) {
             toast({ title: "Error", description: "Firestore database is not available.", variant: "destructive" });
             setUserData(null);
+            setUserDataError("Firestore database service is not available. Cannot load profile.");
             setIsLoading(false);
             return;
         }
@@ -520,16 +525,17 @@ export default function DashboardPage() {
             if (fetchedData.userType === 'driver') {
               setIsDriverOnline(fetchedData.isOnline || false);
             }
+            setUserDataError(null); // Clear any previous error
           } else {
-            toast({ title: "User Profile Error", description: "Your user profile was not found. Please sign up again or contact support.", variant: "destructive" });
-            setUserData(null); 
+            setUserData(null);
+            setUserDataError("Your user profile was not found in our database. Please sign up again or contact support.");
           }
         } catch (error) {
           console.error('Error fetching user data:', error);
-          toast({ title: "Data Fetch Error", description: "Could not fetch your user profile.", variant: "destructive" });
-          setUserData(null); 
+          setUserData(null);
+          setUserDataError("Could not fetch your user profile data due to a network or server error.");
         } finally {
-          setIsLoading(false); 
+          setIsLoading(false);
         }
       } else {
         setFirebaseUser(null);
@@ -540,7 +546,7 @@ export default function DashboardPage() {
     });
 
     return () => unsubscribeAuth();
-  }, [router, toast]); 
+  }, [router, toast]); // isFirebaseConfigured, auth, db are stable or checked internally
 
   React.useEffect(() => {
     let unsubscribeRides: Unsubscribe | undefined;
@@ -551,7 +557,7 @@ export default function DashboardPage() {
         orderBy('createdAt', 'desc')
       );
       unsubscribeRides = onSnapshot(ridesQuery, (snapshot) => {
-        const ridesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
+        const ridesData = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setIncomingRides(ridesData);
       }, (error) => {
         console.error("Error fetching ride requests:", error);
@@ -573,7 +579,7 @@ export default function DashboardPage() {
         orderBy('createdAt', 'desc')
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
-        const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
+        const rides = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setActiveRiderRides(rides);
       }, (error) => {
         console.error("Error fetching rider's active rides:", error);
@@ -592,7 +598,7 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['accepted', 'in_progress']),
-        limit(1) // A driver can only have one active ride at a time
+        limit(1)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         if (!snapshot.empty) {
@@ -618,11 +624,11 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), // Show most recently completed/cancelled first
-        limit(10) // Limit history for performance
+        orderBy('updatedAt', 'desc'),
+        limit(10)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
-        const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
+        const rides = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setRiderCompletedRides(rides);
       }, (error) => {
         console.error("Error fetching rider's ride history:", error);
@@ -641,11 +647,11 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), // Show most recently completed/cancelled first
-        limit(10) // Limit history for performance
+        orderBy('updatedAt', 'desc'),
+        limit(10)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
-        const rides = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Ride));
+        const rides = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setDriverCompletedRides(rides);
       }, (error) => {
         console.error("Error fetching driver's trip history:", error);
@@ -670,7 +676,7 @@ export default function DashboardPage() {
     } catch (error) {
       console.error('Error updating online status:', error);
       toast({ title: "Update Failed", description: "Could not update your online status.", variant: "destructive" });
-      setIsDriverOnline(!checked); 
+      setIsDriverOnline(!checked);
     } finally {
       setIsSubmittingOnlineStatus(false);
     }
@@ -680,11 +686,11 @@ export default function DashboardPage() {
     if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05; 
-      const commissionPercentage = 0.01; 
+      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
+      const commissionPercentage = 0.01;
 
       const calculatedAppCommission = parseFloat((rideBaseCost * commissionPercentage).toFixed(2));
-      const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2)); 
+      const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2));
       const calculatedTotalFareForRider = parseFloat((calculatedDriverEarnings + calculatedAppCommission).toFixed(2));
 
       const newRideEntry: RideCreationData = {
@@ -766,7 +772,7 @@ export default function DashboardPage() {
       if (!rideDataSnap.exists()) {
           toast({ title: "Ride Not Found", description: "The ride details could not be found.", variant: "destructive" });
           setIsUpdatingRideStatus(false);
-          setActiveDriverRide(null); 
+          setActiveDriverRide(null);
           return;
       }
       const currentRideData = rideDataSnap.data() as Ride;
@@ -850,15 +856,8 @@ export default function DashboardPage() {
     </li>
   );
 
-   if (!isFirebaseConfigured && isLoading) { // Still show loader if isFirebaseConfigured is false but still in initial loading phase
-    return (
-      <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (!isFirebaseConfigured && !isLoading) { 
+  // Handle Firebase not configured
+  if (!isFirebaseConfigured) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
         <FirebaseNotConfiguredCard onGoHome={() => router.push('/')} />
@@ -866,7 +865,7 @@ export default function DashboardPage() {
     );
   }
 
-
+  // Handle initial loading (Firebase IS configured, but auth state/user data is pending)
   if (isLoading) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
@@ -875,7 +874,31 @@ export default function DashboardPage() {
     );
   }
 
-  if (!firebaseUser || !userData) { 
+  // Handle user authenticated but profile data error
+  if (firebaseUser && userDataError) {
+    return (
+      <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
+        <Card className="w-full max-w-md text-center">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-center text-destructive">
+              <AlertTriangle className="mr-2 h-6 w-6" /> Account Error
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">{userDataError}</p>
+          </CardContent>
+          <CardFooter>
+            <Button onClick={() => auth && auth.signOut().then(() => router.push('/login'))} variant="outline" className="w-full">
+              Sign Out
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
+
+  // Handle user authenticated but user data still being finalized (no error yet)
+  if (firebaseUser && !userData && !userDataError) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex flex-col justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
         <p className="text-muted-foreground">Finalizing session or resolving user data...</p>
@@ -884,6 +907,17 @@ export default function DashboardPage() {
     );
   }
 
+  // User not authenticated (should have been redirected by effect, but as a fallback)
+  if (!firebaseUser) {
+     return (
+      <div className="container mx-auto p-4 md:p-8 flex flex-col justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
+        <p className="text-muted-foreground">Redirecting to login...</p>
+        <Loader2 className="h-8 w-8 animate-spin text-primary mt-4" />
+      </div>
+    );
+  }
+
+  // User authenticated and userData is available
   const welcomeName = userData.firstName || userData.email || 'User';
 
   return (
@@ -932,13 +966,17 @@ export default function DashboardPage() {
             />
           )}
 
-          {!userData.userType && ( 
+          {!userData.userType && (
              <div className="p-6 text-center">
-                <p className="text-lg text-destructive">User Role Not Identified</p>
+                <CardTitle className="flex items-center justify-center text-destructive">
+                  <AlertTriangle className="mr-2 h-6 w-6" /> Role Not Identified
+                </CardTitle>
                 <p className="text-muted-foreground mt-2">
-                  Your user role (Rider or Driver) could not be determined.
-                  This might be due to an incomplete profile. Please try signing out and signing up again,
-                  or contact support if the issue persists.
+                  Your user role (Rider or Driver) could not be determined from your profile.
+                  This might be due to an incomplete profile or an issue during signup.
+                </p>
+                <p className="text-muted-foreground mt-1">
+                  Please try signing out and signing up again, or contact support if the issue persists.
                 </p>
                 <Button onClick={() => auth && auth.signOut().then(() => router.push('/login'))} variant="outline" className="mt-4">
                   Sign Out
@@ -950,3 +988,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
