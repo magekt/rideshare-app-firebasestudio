@@ -59,7 +59,7 @@ interface RideCreationData {
   fare: number;
   driverEarnings: number;
   appCommission: number;
-  updatedAt: FieldValue; // Add updatedAt for consistency on creation
+  updatedAt: FieldValue;
 }
 
 const rideRequestSchema = z.object({
@@ -487,20 +487,15 @@ export default function DashboardPage() {
   });
 
   React.useEffect(() => {
-    // Handle Firebase not configured case first and foremost
     if (!isFirebaseConfigured) {
       console.warn("Dashboard: Firebase not configured. UI will display guidance.");
       setFirebaseUser(null);
       setUserData(null);
-      setIsLoading(false); // Crucial for rendering the "Not Configured" message
-      return; // Stop further Firebase operations
+      setIsLoading(false);
+      return; 
     }
 
-    // At this point, isFirebaseConfigured is true.
-    // We still need to ensure auth object is available.
     if (!auth) {
-      // This case should ideally not be reached if isFirebaseConfigured is true,
-      // as firebase.ts should initialize auth. Log an error if it occurs.
       console.error("Dashboard: Firebase auth object is unexpectedly null despite configuration. Redirecting to login.");
       setFirebaseUser(null);
       setUserData(null);
@@ -509,11 +504,10 @@ export default function DashboardPage() {
       return;
     }
 
-    // Proceed with auth state listener
     const unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setFirebaseUser(currentUser);
-        if (!db) { // Check db availability
+        if (!db) { 
             toast({ title: "Error", description: "Firestore database is not available.", variant: "destructive" });
             setUserData(null);
             setIsLoading(false);
@@ -524,7 +518,6 @@ export default function DashboardPage() {
           const userDocSnap = await getDoc(userDocRef);
           if (userDocSnap.exists()) {
             let fetchedData = userDocSnap.data() as UserData;
-            // Simulate payment/payout info if not present (for demo)
             if (fetchedData.userType === 'rider' && fetchedData.paymentMethodOnFile === undefined) {
               fetchedData = { ...fetchedData, paymentMethodOnFile: true, paymentMethodDisplay: 'Visa **** **** **** 1234' };
             }
@@ -538,18 +531,15 @@ export default function DashboardPage() {
           } else {
             toast({ title: "User Profile Error", description: "Your user profile data was not found. Please sign up again or contact support.", variant: "destructive" });
             setUserData(null);
-            // Consider signing out the user if their profile is critical and missing
-            // await signOut(auth); // This would trigger the else branch below
           }
         } catch (error) {
           console.error('Error fetching user data:', error);
           toast({ title: "Data Fetch Error", description: "Could not fetch your user profile.", variant: "destructive" });
           setUserData(null);
         } finally {
-          setIsLoading(false); // Ensure loading is false after attempt to fetch data
+          setIsLoading(false); 
         }
       } else {
-        // User is signed out or auth is not ready yet for this user
         setFirebaseUser(null);
         setUserData(null);
         setIsLoading(false);
@@ -558,7 +548,7 @@ export default function DashboardPage() {
     });
 
     return () => unsubscribeAuth();
-  }, [router, toast]); // Dependencies: router and toast. isFirebaseConfigured, auth, db are stable post-init.
+  }, [router, toast, db, isFirebaseConfigured]); 
 
   React.useEffect(() => {
     let unsubscribeRides: Unsubscribe | undefined;
@@ -636,7 +626,7 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), // Order by updatedAt for history
+        orderBy('updatedAt', 'desc'),
         limit(10)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
@@ -659,7 +649,7 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['completed', 'cancelled']),
-        orderBy('updatedAt', 'desc'), // Order by updatedAt for history
+        orderBy('updatedAt', 'desc'),
         limit(10)
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
@@ -687,7 +677,7 @@ export default function DashboardPage() {
     } catch (error) {
       console.error('Error updating online status:', error);
       toast({ title: "Update Failed", description: "Could not update your online status.", variant: "destructive" });
-      setIsDriverOnline(!checked); // Revert optimistic update on error
+      setIsDriverOnline(!checked);
     } finally {
       setIsSubmittingOnlineStatus(false);
     }
@@ -697,12 +687,11 @@ export default function DashboardPage() {
     if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      // Placeholder fare calculation
       const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
-      const commissionPercentage = 0.01; // 1%
+      const commissionPercentage = 0.01; 
 
       const calculatedAppCommission = parseFloat((rideBaseCost * commissionPercentage).toFixed(2));
-      const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2)); // Driver gets the base cost
+      const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2)); 
       const calculatedTotalFareForRider = parseFloat((calculatedDriverEarnings + calculatedAppCommission).toFixed(2));
 
       const newRideEntry: RideCreationData = {
@@ -713,7 +702,7 @@ export default function DashboardPage() {
         destinationAddress: data.destinationAddress,
         status: 'requested' as const,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(), // Initialize updatedAt
+        updatedAt: serverTimestamp(),
         fare: calculatedTotalFareForRider,
         driverEarnings: calculatedDriverEarnings,
         appCommission: calculatedAppCommission,
@@ -763,12 +752,8 @@ export default function DashboardPage() {
         updatedAt: serverTimestamp(),
       });
 
-      // Optionally, update driver's status if needed (e.g., mark as on a trip)
-      // batch.update(driverDocRef, { isOnTrip: true }); // Example
-
       await batch.commit();
       toast({ title: "Ride Accepted", description: `You've accepted the ride from ${ride.riderFirstName}.` });
-      // ActiveDriverRide will be updated by its own useEffect listener
     } catch (error) {
       console.error("Error accepting ride:", error);
       toast({ title: "Accept Failed", description: "Could not accept the ride. Please try again.", variant: "destructive" });
@@ -784,12 +769,11 @@ export default function DashboardPage() {
     setIsUpdatingRideStatus(true);
     const rideDocRef = doc(db, 'rides', rideId);
     try {
-      // Fetch the latest ride data to ensure earnings are current if they could change
       const rideDataSnap = await getDoc(rideDocRef);
       if (!rideDataSnap.exists()) {
           toast({ title: "Ride Not Found", description: "The ride details could not be found.", variant: "destructive" });
           setIsUpdatingRideStatus(false);
-          setActiveDriverRide(null); // Clear active ride if it no longer exists
+          setActiveDriverRide(null); 
           return;
       }
       const currentRideData = rideDataSnap.data() as Ride;
@@ -806,10 +790,6 @@ export default function DashboardPage() {
         toast({ title: "Ride Updated", description: `Ride marked as ${newStatus.replace('_', ' ')}.` });
       }
 
-      // ActiveDriverRide will be updated by its useEffect or cleared if status is terminal
-      if (newStatus === 'completed' || newStatus === 'cancelled') {
-        // setActiveDriverRide(null); // This will be handled by the useEffect listening to activeDriverRide
-      }
     } catch (error) {
       console.error(`Error updating ride to ${newStatus}:`, error);
       toast({ title: "Update Failed", description: `Could not mark ride as ${newStatus}.`, variant: "destructive" });
@@ -922,9 +902,6 @@ export default function DashboardPage() {
   }
 
   if (!firebaseUser || !userData) {
-    // This case implies that Firebase is configured, but the user is not authenticated
-    // or user data couldn't be fetched. The auth useEffect should redirect to /login.
-    // If this screen is shown, it's likely a transient state or an unexpected issue.
     return (
       <div className="container mx-auto p-4 md:p-8 flex flex-col justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
         <p className="text-muted-foreground">Redirecting to login or resolving user session...</p>
