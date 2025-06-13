@@ -5,7 +5,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, orderBy, Timestamp, Unsubscribe, DocumentData, writeBatch, limit, FieldValue } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured, firebaseConfigValues } from '@/lib/firebase';
+import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,7 @@ interface UserData {
   paymentMethodDisplay?: string;
   payoutAccountOnFile?: boolean;
   payoutAccountDisplay?: string;
+  updatedAt?: Timestamp;
 }
 
 export interface Ride {
@@ -517,25 +518,19 @@ export default function DashboardPage() {
           const userDocRef = doc(db, 'users', currentUser.uid);
           const userDocSnap = await getDoc(userDocRef);
           if (userDocSnap.exists()) {
-            let fetchedData = userDocSnap.data() as UserData;
-            if (fetchedData.userType === 'rider' && fetchedData.paymentMethodOnFile === undefined) {
-              fetchedData = { ...fetchedData, paymentMethodOnFile: true, paymentMethodDisplay: 'Visa **** **** **** 1234' };
-            }
-            if (fetchedData.userType === 'driver' && fetchedData.payoutAccountOnFile === undefined) {
-              fetchedData = { ...fetchedData, payoutAccountOnFile: true, payoutAccountDisplay: 'Bank Account ****5678' };
-            }
+            const fetchedData = userDocSnap.data() as UserData;
             setUserData(fetchedData);
             if (fetchedData.userType === 'driver') {
               setIsDriverOnline(fetchedData.isOnline || false);
             }
           } else {
             toast({ title: "User Profile Error", description: "Your user profile data was not found. Please sign up again or contact support.", variant: "destructive" });
-            setUserData(null);
+            setUserData(null); // This will trigger redirect below
           }
         } catch (error) {
           console.error('Error fetching user data:', error);
           toast({ title: "Data Fetch Error", description: "Could not fetch your user profile.", variant: "destructive" });
-          setUserData(null);
+          setUserData(null); // This will trigger redirect below
         } finally {
           setIsLoading(false); 
         }
@@ -548,7 +543,7 @@ export default function DashboardPage() {
     });
 
     return () => unsubscribeAuth();
-  }, [router, toast, db, isFirebaseConfigured]); 
+  }, [router, toast]); // Removed db and isFirebaseConfigured as they don't change after initial setup
 
   React.useEffect(() => {
     let unsubscribeRides: Unsubscribe | undefined;
@@ -673,11 +668,13 @@ export default function DashboardPage() {
     try {
       await updateDoc(userDocRef, { isOnline: checked, updatedAt: serverTimestamp() });
       setIsDriverOnline(checked);
+      // Update local userData state for immediate reflection, though Firestore listener would also catch it
+      setUserData(prev => prev ? {...prev, isOnline: checked, updatedAt: Timestamp.now()} : null);
       toast({ title: "Status Updated", description: `You are now ${checked ? 'online' : 'offline'}.` });
     } catch (error) {
       console.error('Error updating online status:', error);
       toast({ title: "Update Failed", description: "Could not update your online status.", variant: "destructive" });
-      setIsDriverOnline(!checked);
+      setIsDriverOnline(!checked); // Revert optimistic UI update on error
     } finally {
       setIsSubmittingOnlineStatus(false);
     }
@@ -687,7 +684,9 @@ export default function DashboardPage() {
     if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05;
+      // Simplified fare calculation: Base + (address length * factor)
+      // This should ideally be replaced with a more sophisticated calculation (e.g., using Google Maps Distance Matrix API)
+      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05; // Example base cost logic
       const commissionPercentage = 0.01; 
 
       const calculatedAppCommission = parseFloat((rideBaseCost * commissionPercentage).toFixed(2));
@@ -737,7 +736,7 @@ export default function DashboardPage() {
       const driverDocSnap = await getDoc(driverDocRef);
       if (!driverDocSnap.exists()) {
         console.error("Error accepting ride: Driver's own user data not found in Firestore for UID:", firebaseUser.uid);
-        toast({ title: "Profile Error", description: "Your user profile could not be found. Cannot accept ride.", variant: "destructive" });
+        toast({ title: "Profile Error", description: "Your user profile data is incomplete. Cannot accept ride.", variant: "destructive" });
         setIsAcceptingRide(null);
         return;
       }
@@ -857,32 +856,25 @@ export default function DashboardPage() {
     </li>
   );
 
-   if (!isFirebaseConfigured && !isLoading) {
+   if (!isFirebaseConfigured && !isLoading) { // Check isLoading to prevent flicker
     return (
       <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
         <Card className="w-full max-w-lg text-center">
           <CardHeader>
             <CardTitle className="text-2xl text-destructive">Firebase Not Configured</CardTitle>
              <CardDescription>
-               The application cannot connect to Firebase. This might be because the Firebase Studio environment is not linked to a Firebase project, or environment variables (e.g., in <code>.env.local</code>) are missing or incorrect.
+               The application cannot connect to Firebase. This usually means the Firebase Studio environment is not linked to a Firebase project, or essential environment variables (e.g., <code>NEXT_PUBLIC_FIREBASE_API_KEY</code> in <code>.env.local</code>) are missing or incorrect.
             </CardDescription>
           </CardHeader>
           <CardContent>
-             <p className="text-muted-foreground">
-              Please ensure your Firebase project credentials (API Key, Auth Domain, Project ID) are correctly set up.
-              If using Firebase Studio, ensure it's properly linked to a Firebase project.
-              If running locally, check your <code>.env.local</code> file.
+            <p className="text-muted-foreground">
+              To resolve this:
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              After configuring, you might need to restart your development server or refresh the Studio environment.
-            </p>
-            {/* For debugging, uncomment to see config values used:
-            <details className="mt-4 text-xs text-left bg-muted p-2 rounded">
-              <summary>Current Configuration (for debugging)</summary>
-              <pre className="overflow-x-auto whitespace-pre-wrap">
-                {JSON.stringify(firebaseConfigValues, null, 2)}
-              </pre>
-            </details> */}
+            <ul className="list-disc list-inside text-muted-foreground space-y-1 mt-2 text-sm text-left">
+              <li>If using Firebase Studio, ensure it's properly linked to an active Firebase project.</li>
+              <li>If running locally, verify your <code>.env.local</code> file contains the correct Firebase project credentials (API Key, Auth Domain, Project ID, etc.).</li>
+              <li>Restart your development server or refresh the Studio environment after making changes.</li>
+            </ul>
           </CardContent>
           <CardFooter>
             <Button onClick={() => router.push('/')} className="w-full">Go to Homepage</Button>
@@ -901,10 +893,13 @@ export default function DashboardPage() {
     );
   }
 
-  if (!firebaseUser || !userData) {
+  if (!firebaseUser || !userData) { // This will catch cases where user data isn't loaded or user isn't auth'd
+    // This state implies either an error occurred, or the auth redirect hasn't completed.
+    // The onAuthStateChanged listener will handle redirecting to /login if firebaseUser becomes null.
+    // If userData is null after loading and firebaseUser exists, it means profile fetch failed or profile doesn't exist.
     return (
       <div className="container mx-auto p-4 md:p-8 flex flex-col justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
-        <p className="text-muted-foreground">Redirecting to login or resolving user session...</p>
+        <p className="text-muted-foreground">Finalizing session or resolving user data...</p>
         <Loader2 className="h-8 w-8 animate-spin text-primary mt-4" />
       </div>
     );
@@ -958,8 +953,18 @@ export default function DashboardPage() {
             />
           )}
 
-          {!userData.userType && (
-             <p className="text-muted-foreground">User role not identified. Please complete your profile or contact support.</p>
+          {!userData.userType && ( // Fallback if userType is somehow not set
+             <div className="p-6 text-center">
+                <p className="text-lg text-destructive">User Role Not Identified</p>
+                <p className="text-muted-foreground mt-2">
+                  Your user role (Rider or Driver) could not be determined.
+                  This might be due to an incomplete profile. Please try signing out and signing up again,
+                  or contact support if the issue persists.
+                </p>
+                <Button onClick={() => auth && auth.signOut().then(() => router.push('/login'))} variant="outline" className="mt-4">
+                  Sign Out
+                </Button>
+             </div>
           )}
         </CardContent>
       </Card>

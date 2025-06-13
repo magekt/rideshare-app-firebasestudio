@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { auth, db, isFirebaseConfigured, firebaseConfigValues } from "@/lib/firebase";
+import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
 
 const signupSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -54,24 +54,18 @@ export default function SignupPage() {
           <CardHeader>
             <CardTitle className="text-2xl text-destructive">Firebase Not Configured</CardTitle>
             <CardDescription>
-              The application cannot connect to Firebase. This might be because the Firebase Studio environment is not linked to a Firebase project, or environment variables (e.g., in <code>.env.local</code>) are missing or incorrect.
+              The application cannot connect to Firebase. This usually means the Firebase Studio environment is not linked to a Firebase project, or essential environment variables (e.g., <code>NEXT_PUBLIC_FIREBASE_API_KEY</code> in <code>.env.local</code>) are missing or incorrect.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground">
-              Please ensure your Firebase project credentials (API Key, Auth Domain, Project ID) are correctly set up.
-              If using Firebase Studio, ensure it's properly linked to a Firebase project.
-              If running locally, check your <code>.env.local</code> file.
+              To resolve this:
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              After configuring, you might need to restart your development server or refresh the Studio environment.
-            </p>
-            {/* <details className="mt-4 text-xs text-left bg-muted p-2 rounded">
-              <summary>Current Configuration (for debugging)</summary>
-              <pre className="overflow-x-auto whitespace-pre-wrap">
-                {JSON.stringify(firebaseConfigValues, null, 2)}
-              </pre>
-            </details> */}
+            <ul className="list-disc list-inside text-muted-foreground space-y-1 mt-2 text-sm text-left">
+              <li>If using Firebase Studio, ensure it's properly linked to an active Firebase project.</li>
+              <li>If running locally, verify your <code>.env.local</code> file contains the correct Firebase project credentials (API Key, Auth Domain, Project ID, etc.).</li>
+              <li>Restart your development server or refresh the Studio environment after making changes.</li>
+            </ul>
           </CardContent>
            <CardFooter>
              <Button onClick={() => router.push('/')} className="w-full">Go to Homepage</Button>
@@ -105,7 +99,12 @@ export default function SignupPage() {
         phone: data.phone || "",
         userType: data.userType,
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
         isOnline: data.userType === 'driver' ? false : undefined,
+        paymentMethodOnFile: data.userType === 'rider' ? true : undefined, // Default for demo
+        paymentMethodDisplay: data.userType === 'rider' ? 'Visa **** **** **** 1234' : undefined, // Default for demo
+        payoutAccountOnFile: data.userType === 'driver' ? true : undefined, // Default for demo
+        payoutAccountDisplay: data.userType === 'driver' ? 'Bank Account ****5678' : undefined, // Default for demo
       });
 
       toast({
@@ -118,6 +117,8 @@ export default function SignupPage() {
       let description = "An unexpected error occurred. Please try again.";
       if (error.code === 'auth/api-key-not-valid') {
         description = "Firebase API Key is not valid. Please check your Firebase project configuration.";
+      } else if (error.code === 'auth/email-already-in-use') {
+        description = "This email address is already in use. Please use a different email or login.";
       } else if (error.message) {
         description = error.message;
       }
