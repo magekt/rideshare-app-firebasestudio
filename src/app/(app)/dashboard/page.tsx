@@ -81,6 +81,8 @@ export default function DashboardPage() {
         displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
         role: role,
         isOnline: role === 'driver' ? true : undefined,
+        vehicleDetails: role === 'driver' ? 'Dummy Vehicle - Sedan 2023' : undefined,
+        paymentMethod: role === 'rider' ? 'Visa **** 1234' : undefined,
       };
       setUserData(mockUserData);
 
@@ -138,11 +140,10 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!clientMounted || !db || !firebaseUser || !userData) {
-      if (clientMounted && !(localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY+'_consumed'))) setIsLoadingData(false); // Avoid flicker for dummy admin
+      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) setIsLoadingData(false);
       return;
     }
 
-    // For dummy admin, data fetching listeners are skipped as data is mocked or not applicable
     if (userData.uid === 'dummy-admin-id') {
         setIsLoadingData(false);
         return;
@@ -283,7 +284,6 @@ export default function DashboardPage() {
   const handleAcceptRide = async (rideId: string) => {
      if (userData?.uid === 'dummy-admin-id') {
         toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
-        // Potentially mock moving a request to an active ride for UI review
         const requestToMove = incomingRideRequests.find(r => r.id === rideId);
         if(requestToMove) {
             setActiveDriverRide({...requestToMove, status: 'accepted', driverId: 'dummy-admin-id', driverName: userData.displayName});
@@ -430,7 +430,7 @@ export default function DashboardPage() {
                 <CardDescription>From: {ride.origin} - {ride.status.replace('_', ' ')}</CardDescription>
               </CardHeader>
               {ride.driverName && <CardContent><p className="text-sm">Driver: {ride.driverName}</p></CardContent>}
-              {ride.status === 'pending' && 
+              {(ride.status === 'pending' || ride.status === 'accepted') && 
                 <CardFooter>
                   <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')} disabled={isLoadingData}>Cancel Request</Button>
                 </CardFooter>
@@ -469,8 +469,12 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" /> Payment Method</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">Manage your payment details here.</p>
-          <div className="h-20 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2">Payment settings coming soon.</div>
+          {userData?.paymentMethod ? (
+            <p>{userData.paymentMethod}</p>
+          ) : (
+            <p className="text-muted-foreground">No payment method on file.</p>
+          )}
+          <div className="h-10 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2 text-sm">Payment settings coming soon.</div>
         </CardContent>
       </Card>
     </div>
@@ -540,6 +544,20 @@ export default function DashboardPage() {
         </Card>
       )}
       
+      <Card className="md:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> My Vehicle Details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {userData?.vehicleDetails ? (
+            <p>{userData.vehicleDetails}</p>
+          ) : (
+            <p className="text-muted-foreground">No vehicle details on file.</p>
+          )}
+          <div className="h-10 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2 text-sm">Vehicle detail editing coming soon.</div>
+        </CardContent>
+      </Card>
+
       <Card className="md:col-span-2">
         <CardHeader>
           <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
