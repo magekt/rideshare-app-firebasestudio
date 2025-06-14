@@ -12,7 +12,7 @@ import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy, Timestamp } from 'firebase/firestore';
-import { ListOrdered, History, CarFront, CheckCircle, XCircle, Clock, Banknote, Car } from 'lucide-react';
+import { ListOrdered, CarFront, CheckCircle, XCircle, Clock, Banknote, Car } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
@@ -20,6 +20,7 @@ import ActiveRidesCard from '@/components/dashboard/ActiveRidesCard';
 import DriverModeCard from '@/components/dashboard/DriverModeCard';
 import PaymentMethodCard from '@/components/dashboard/PaymentMethodCard';
 import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
+import UserActivityHistoryCard from '@/components/dashboard/UserActivityHistoryCard';
 
 interface UserData {
   uid: string;
@@ -554,51 +555,16 @@ export default function DashboardPage() {
         formatRideTimestamp={formatRideTimestamp}
       />
       
-      <Card className="md:col-span-2">
-        <CardHeader>
-          <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
-        </CardHeader>
-        <CardContent className="min-h-[10rem]">
-          {(isLoadingData && riderRideHistory.length === 0 && userData.uid !== 'dummy-admin-id') ? (
-            <div className="space-y-2">
-              {[...Array(2)].map((_, i) => (
-                <Card key={`history-skel-${i}`}>
-                  <CardContent className="pt-4">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <Skeleton className="h-5 w-40 mb-1" />
-                        <Skeleton className="h-4 w-60 mb-1" />
-                        <Skeleton className="h-3 w-48 mt-1" />
-                      </div>
-                      <Skeleton className="h-5 w-20 rounded-full" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : !isLoadingData && riderRideHistory.length === 0 ? (
-             <div className="h-full flex items-center justify-center text-muted-foreground">No past rides.</div>
-          ) : (
-            riderRideHistory.map(ride => (
-             <Card key={ride.id} className="mb-2">
-              <CardContent className="pt-4">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-semibold">To: {ride.destination}</p>
-                    <p className="text-sm text-muted-foreground">
-                      From: {ride.origin} - Est. Price: ${ride.price ?? 'N/A'} <br />
-                      Date: {formatRideTimestamp(ride.createdAt)}
-                    </p>
-                  </div>
-                  <span className={`px-2 py-1 text-xs rounded-full ${ride.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                    {ride.status.replace('_', ' ')}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          )))}
-        </CardContent>
-      </Card>
+      <UserActivityHistoryCard
+        historyItems={riderRideHistory}
+        isLoading={isLoadingData}
+        isDummyAdmin={userData.uid === 'dummy-admin-id'}
+        formatRideTimestamp={formatRideTimestamp}
+        cardTitle="My Ride History"
+        emptyStateText="No past rides."
+        userRoleForContext="rider"
+      />
+
       <PaymentMethodCard 
         paymentMethodInput={paymentMethodInput}
         setPaymentMethodInput={setPaymentMethodInput}
@@ -704,51 +670,16 @@ export default function DashboardPage() {
         isDummyAdmin={userData.uid === 'dummy-admin-id'}
       />
 
-      <Card className="md:col-span-2">
-        <CardHeader>
-          <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
-        </CardHeader>
-        <CardContent className="min-h-[10rem]">
-          {(isLoadingData && driverTripHistory.length === 0 && userData.uid !== 'dummy-admin-id') ? (
-            <div className="space-y-2">
-              {[...Array(2)].map((_, i) => (
-                 <Card key={`driver-history-skel-${i}`}>
-                  <CardContent className="pt-4">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <Skeleton className="h-5 w-52 mb-1" />
-                        <Skeleton className="h-4 w-64 mb-1" />
-                         <Skeleton className="h-3 w-48 mt-1" />
-                      </div>
-                      <Skeleton className="h-5 w-24 rounded-full" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : !isLoadingData && driverTripHistory.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-muted-foreground">No trip history.</div>
-          ) : (
-            driverTripHistory.map(ride => (
-            <Card key={ride.id} className="mb-2">
-              <CardContent className="pt-4">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-semibold">To: {ride.destination} (Rider: {ride.riderName})</p>
-                    <p className="text-sm text-muted-foreground">
-                      From: {ride.origin} - Est. Earnings: ${ride.price ?? 'N/A'} <br />
-                      Date: {formatRideTimestamp(ride.createdAt)}
-                    </p>
-                  </div>
-                   <span className={`px-2 py-1 text-xs rounded-full ${ride.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                    {ride.status.replace('_', ' ')}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          )))}
-        </CardContent>
-      </Card>
+      <UserActivityHistoryCard
+        historyItems={driverTripHistory}
+        isLoading={isLoadingData}
+        isDummyAdmin={userData.uid === 'dummy-admin-id'}
+        formatRideTimestamp={formatRideTimestamp}
+        cardTitle="Trip History & Earnings"
+        emptyStateText="No trip history."
+        userRoleForContext="driver"
+      />
+
       <Card className="md:col-span-2">
         <CardHeader>
           <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
@@ -775,5 +706,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
