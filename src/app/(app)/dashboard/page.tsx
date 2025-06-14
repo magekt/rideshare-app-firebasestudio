@@ -21,7 +21,7 @@ import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
 import UserActivityHistoryCard from '@/components/dashboard/UserActivityHistoryCard';
 import IncomingRideRequestsCard from '@/components/dashboard/IncomingRideRequestsCard';
 import PayoutSettingsCard from '@/components/dashboard/PayoutSettingsCard';
-import { DUMMY_ADMIN_STORAGE_KEY } from '@/lib/dev-constants';
+import { DUMMY_ADMIN_STORAGE_KEY, DUMMY_ADMIN_RIDER_EMAIL, DUMMY_ADMIN_DRIVER_EMAIL } from '@/lib/dev-constants';
 
 
 interface UserData {
@@ -95,7 +95,7 @@ export default function DashboardPage() {
     const simulatedRole = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY);
     if (simulatedRole) {
       const role = simulatedRole as 'rider' | 'driver';
-      const dummyEmail = role === 'rider' ? 'admin-rider@example.com' : 'admin-driver@example.com';
+      const dummyEmail = role === 'rider' ? DUMMY_ADMIN_RIDER_EMAIL : DUMMY_ADMIN_DRIVER_EMAIL;
 
       const mockUserData: UserData = {
         uid: 'dummy-admin-id',
@@ -198,14 +198,11 @@ export default function DashboardPage() {
     if (!clientMounted) return;
 
     if (userData?.uid === 'dummy-admin-id') {
-      setIsLoadingData(false); // Dummy admin data is pre-set, no further loading needed
+      setIsLoadingData(false);
       return;
     }
 
     if (!db || !auth || !firebaseUser || !userData) {
-      // If essential Firebase services or user data aren't available for a real user,
-      // isLoadingData might remain true from a previous state or not be explicitly set to false here.
-      // The main page rendering logic handles !userData by showing page skeletons or FirebaseNotConfiguredCard.
       return;
     }
 
@@ -228,7 +225,7 @@ export default function DashboardPage() {
           console.error("Error fetching active rider rides:", error);
           toast({title: "Error", description: "Could not fetch active rides.", variant: "destructive"});
           setActiveRiderRides([]);
-          resolve(); // Resolve even on error to not block Promise.allSettled
+          resolve();
         });
         unsubscribers.push(unsubscribe);
       }));
@@ -272,7 +269,7 @@ export default function DashboardPage() {
           unsubscribers.push(unsubscribe);
         }));
       } else {
-        setIncomingRideRequests([]); // Clear requests if driver is offline
+        setIncomingRideRequests([]); 
       }
 
       promises.push(new Promise<void>((resolve) => {
@@ -318,9 +315,6 @@ export default function DashboardPage() {
     }
 
     Promise.allSettled(promises).then(() => {
-      // Check if component is still mounted or relevant before setting state
-      // This effect's cleanup function (unsubscribers) handles listener removal.
-      // React handles stale state updates gracefully for unmounted components.
       setIsLoadingData(false);
     });
 
@@ -416,7 +410,7 @@ export default function DashboardPage() {
       if (!db || !firebaseUser) return;
       const userDocRef = doc(db, 'users', firebaseUser.uid);
       await updateDoc(userDocRef, { isOnline: online });
-      setIsDriverOnline(online); // This will trigger the data fetching useEffect to re-run
+      setIsDriverOnline(online); 
       toast({ title: `Driver Status: ${online ? "Online" : "Offline"}`, description: online ? "You are now receiving ride requests." : "You are no longer receiving requests." });
     } catch (error) {
       console.error("Error updating status: ", error);
@@ -479,12 +473,12 @@ export default function DashboardPage() {
               if (rideToUpdateIndex !== -1) {
                   const rideToUpdate = activeRiderRides[rideToUpdateIndex];
                   const updatedRide = {...rideToUpdate, status: newStatus, updatedAt: new Date()};
-                  if (newStatus === 'cancelled') { // Also applies to completed for riders from their perspective
+                  if (newStatus === 'cancelled') { 
                       setRiderRideHistory(prev => [updatedRide, ...prev]);
                       setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
-                  } else if (newStatus === 'in_progress'){ // Typically only drivers set to in_progress
+                  } else if (newStatus === 'in_progress'){ 
                       setActiveRiderRides(prevRides => prevRides.map(r => r.id === rideId ? updatedRide : r));
-                  } else if (newStatus === 'completed') { // If a rider action could complete a ride
+                  } else if (newStatus === 'completed') { 
                        setRiderRideHistory(prev => [updatedRide, ...prev]);
                        setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
                   }
