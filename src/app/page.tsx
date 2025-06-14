@@ -1,7 +1,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Brain, MessageSquare, Zap } from 'lucide-react';
+import { Car, Users, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 
@@ -10,28 +10,28 @@ export default function HomePage() {
     <div className="container mx-auto flex flex-col items-center justify-center h-full p-4 md:p-8">
       <div className="text-center mb-12">
         <h1 className="text-4xl md:text-5xl font-bold text-primary mb-4">
-          AI Wisdom: Your Path to Inner Peace
+          Welcome to RideShare App
         </h1>
         <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-          Discover tranquility and wisdom through AI-driven interpretations of ancient texts. Embark on a journey of self-discovery and mindful living.
+          Your reliable and convenient solution for getting around the city. Request a ride in minutes!
         </p>
       </div>
 
       <div className="w-full max-w-4xl mb-12">
         <Image
           src="https://placehold.co/800x400.png"
-          alt="Abstract representation of digital zen meditation"
+          alt="Stylized image of a city street with cars and people"
           width={800}
           height={400}
           className="rounded-lg shadow-xl border object-cover"
-          data-ai-hint="zen meditation abstract"
+          data-ai-hint="city street cars"
           priority
         />
       </div>
 
       <div className="flex flex-col items-center justify-center mb-12">
-        <Button asChild size="lg" className="px-10 py-6 text-lg bg-accent hover:bg-accent/90 text-accent-foreground">
-          <Link href="/session">Start Session</Link>
+        <Button asChild size="lg" className="px-10 py-6 text-lg bg-primary hover:bg-primary/90 text-primary-foreground">
+          <Link href="/dashboard">Get Started</Link>
         </Button>
       </div>
 
@@ -39,41 +39,41 @@ export default function HomePage() {
         <Card>
           <CardHeader>
             <div className="flex justify-center mb-2">
-              <Brain className="h-10 w-10 text-primary" />
+              <Car className="h-10 w-10 text-primary" />
             </div>
-            <CardTitle>AI-Powered Wisdom</CardTitle>
+            <CardTitle>Easy Ride Booking</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Engage with an AI that offers insights from ancient texts, tailored to your queries.</CardDescription>
+            <CardDescription>Specify your destination and get a ride in just a few taps.</CardDescription>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <div className="flex justify-center mb-2">
-              <MessageSquare className="h-10 w-10 text-primary" />
+              <Users className="h-10 w-10 text-primary" />
             </div>
-            <CardTitle>Voice & Text Interaction</CardTitle>
+            <CardTitle>For Riders & Drivers</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Communicate naturally with the AI through voice or text input for a seamless experience.</CardDescription>
+            <CardDescription>Seamless experience for both passengers looking for a ride and drivers offering their services.</CardDescription>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
             <div className="flex justify-center mb-2">
-              <Zap className="h-10 w-10 text-primary" /> {/* Placeholder for Persona/Video concept */}
+              <MapPin className="h-10 w-10 text-primary" />
             </div>
-            <CardTitle>Immersive Learning</CardTitle>
+            <CardTitle>Track Your Ride</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Experience teachings through calming visuals and (soon) generated video content from the AI guide.</CardDescription>
+            <CardDescription>Real-time (placeholder) tracking of your driver's location and ETA.</CardDescription>
           </CardContent>
         </Card>
       </div>
 
       <div className="text-center mt-8">
          <p className="text-muted-foreground">
-          Ready to explore your inner self?
+          Need a ride? Sign up or log in to get started.
         </p>
       </div>
     </div>
