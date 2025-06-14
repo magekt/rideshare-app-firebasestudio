@@ -66,6 +66,7 @@ export default function DashboardPage() {
   const [rideType, setRideType] = React.useState('standard');
   const [activeRiderRides, setActiveRiderRides] = React.useState<RideRequest[]>([]);
   const [riderRideHistory, setRiderRideHistory] = React.useState<RideRequest[]>([]);
+  const [paymentMethodInput, setPaymentMethodInput] = React.useState('');
 
   const [isDriverOnline, setIsDriverOnline] = React.useState(false);
   const [incomingRideRequests, setIncomingRideRequests] = React.useState<RideRequest[]>([]);
@@ -98,6 +99,9 @@ export default function DashboardPage() {
       setUserData(mockUserData);
       if (role === 'driver' && mockUserData.vehicleDetails) {
         setVehicleInput(mockUserData.vehicleDetails);
+      }
+      if (role === 'rider' && mockUserData.paymentMethod) {
+        setPaymentMethodInput(mockUserData.paymentMethod);
       }
 
 
@@ -159,6 +163,10 @@ export default function DashboardPage() {
               setIsDriverOnline(fetchedUserData.isOnline || false);
               if (fetchedUserData.vehicleDetails) {
                 setVehicleInput(fetchedUserData.vehicleDetails);
+              }
+            } else if (fetchedUserData.role === 'rider') {
+              if (fetchedUserData.paymentMethod) {
+                setPaymentMethodInput(fetchedUserData.paymentMethod);
               }
             }
           } else {
@@ -457,6 +465,32 @@ export default function DashboardPage() {
     }
   };
 
+  const handleUpdatePaymentMethod = async () => {
+    if (userData?.uid === 'dummy-admin-id' && userData.role === 'rider') {
+      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
+      toast({ title: "Dummy Admin Action", description: "Payment method updated locally (simulated).", variant: "default" });
+      return;
+    }
+
+    if (!db || !firebaseUser || userData?.role !== 'rider') {
+      toast({ title: "Error", description: "Cannot update payment method. User, database not available, or invalid role.", variant: "destructive" });
+      return;
+    }
+    
+    setIsLoadingData(true);
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    try {
+      await updateDoc(userDocRef, { paymentMethod: paymentMethodInput });
+      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
+      toast({ title: "Payment Method Updated", description: "Your payment information has been saved." });
+    } catch (error) {
+      console.error("Error updating payment method:", error);
+      toast({ title: "Update Failed", description: "Could not update payment method. Please try again.", variant: "destructive" });
+    } finally {
+      setIsLoadingData(false);
+    }
+  };
+
 
   const renderPageSkeletons = () => (
     <div className="container mx-auto p-4 md:p-8">
@@ -608,31 +642,41 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" /> Payment Method</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {(isLoadingData && !userData?.paymentMethod && userData.uid !== 'dummy-admin-id') ? (
+          {isLoadingData && !userData?.paymentMethod && !paymentMethodInput && userData.uid !== 'dummy-admin-id' ? (
             <>
              <Skeleton className="h-5 w-1/2 mb-3" />
              <Skeleton className="h-10 w-full mb-2" />
              <Skeleton className="h-10 w-1/3" />
-             <Skeleton className="h-4 w-2/3 mt-1" />
             </>
-          ) : !isLoadingData && userData?.paymentMethod ? (
-            <p>Current: {userData.paymentMethod}</p>
+          ) : userData?.paymentMethod && !paymentMethodInput && !isLoadingData ? (
+            <p className="mb-2">Current: {userData.paymentMethod}</p>
           ) : (
-            !isLoadingData && userData?.uid !== 'dummy-admin-id' && <p className="text-muted-foreground">No payment method on file.</p>
+             (userData?.uid !== 'dummy-admin-id' && !userData?.paymentMethod && !isLoadingData && !paymentMethodInput) && <p className="text-muted-foreground mb-2">No payment method on file.</p>
           )}
-          {((!isLoadingData && userData.uid !== 'dummy-admin-id') || (userData.uid === 'dummy-admin-id' && !userData?.paymentMethod)) && (
-            <p className="text-muted-foreground">No payment method on file.</p>
+          {(userData?.uid === 'dummy-admin-id' && !userData?.paymentMethod && !paymentMethodInput && !isLoadingData) && (
+            <p className="text-muted-foreground mb-2">No payment method on file.</p>
           )}
-           {((!isLoadingData && userData.uid !== 'dummy-admin-id') || (userData.uid === 'dummy-admin-id')) && (
-            <>
-              <div>
-                <Label htmlFor="new-payment" className="sr-only">New Payment Details</Label>
-                <Input id="new-payment" placeholder="Enter new card details (e.g., Visa **** 5678)" disabled />
-              </div>
-              <Button disabled className="w-full sm:w-auto">Update Payment Method</Button>
-              <p className="text-xs text-muted-foreground pt-1">Payment method updates are coming soon.</p>
-            </>
-          )}
+          {userData?.paymentMethod && paymentMethodInput && !isLoadingData && (
+            <p className="mb-2 text-sm text-muted-foreground">Current: {userData.paymentMethod}</p>
+           )}
+          
+          <div>
+            <Label htmlFor="payment-method-input">Payment Information</Label>
+            <Input 
+              id="payment-method-input" 
+              placeholder="e.g., Visa ending in 1234" 
+              value={paymentMethodInput}
+              onChange={(e) => setPaymentMethodInput(e.target.value)}
+              disabled={isLoadingData}
+            />
+          </div>
+          <Button 
+            onClick={handleUpdatePaymentMethod} 
+            className="w-full sm:w-auto"
+            isLoading={isLoadingData}
+          >
+            Update Payment Method
+          </Button>
         </CardContent>
       </Card>
     </div>
@@ -735,7 +779,7 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> My Vehicle Details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {isLoadingData && !userData?.vehicleDetails && userData.uid !== 'dummy-admin-id' && !vehicleInput ? (
+          {isLoadingData && !userData?.vehicleDetails && !vehicleInput && userData.uid !== 'dummy-admin-id' ? (
             <>
               <Skeleton className="h-5 w-3/4 mb-3" /> 
               <Skeleton className="h-10 w-full mb-2" />
@@ -744,9 +788,9 @@ export default function DashboardPage() {
           ) : userData?.vehicleDetails && !vehicleInput && !isLoadingData ? ( 
              <p className="mb-2">Current: {userData.vehicleDetails}</p>
           ) : ( 
-            (userData?.uid !== 'dummy-admin-id' && !userData?.vehicleDetails && !isLoadingData) && <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
+            (userData?.uid !== 'dummy-admin-id' && !userData?.vehicleDetails && !isLoadingData && !vehicleInput) && <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
           )}
-           {(userData?.uid === 'dummy-admin-id' && !userData?.vehicleDetails && !isLoadingData) && (
+           {(userData?.uid === 'dummy-admin-id' && !userData?.vehicleDetails && !vehicleInput && !isLoadingData) && (
              <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
           )}
            {userData?.vehicleDetails && vehicleInput && !isLoadingData && (
@@ -868,5 +912,7 @@ export default function DashboardPage() {
   );
 }
 
+
+    
 
     
