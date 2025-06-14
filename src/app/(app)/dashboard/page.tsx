@@ -110,7 +110,7 @@ export default function DashboardPage() {
     }
 
     if (!isFirebaseConfigured || !auth) {
-      router.push('/login');
+      if (clientMounted) router.push('/login'); // Ensure redirect only happens client-side
       return;
     }
     const unsubscribeAuth = auth.onAuthStateChanged(async (user) => {
@@ -140,11 +140,11 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!clientMounted || !db || !firebaseUser || !userData) {
-      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) setIsLoadingData(false);
+      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) setIsLoadingData(false); // Ensure loading stops if not dummy admin
       return;
     }
 
-    if (userData.uid === 'dummy-admin-id') {
+    if (userData.uid === 'dummy-admin-id') { // If dummy admin, data is already mocked
         setIsLoadingData(false);
         return;
     }
@@ -342,7 +342,7 @@ export default function DashboardPage() {
     setIsLoadingData(false);
   };
 
-  const renderSkeletons = () => (
+  const renderPageSkeletons = () => (
     <div className="container mx-auto p-4 md:p-8">
       <Skeleton className="h-10 w-1/2 mb-2" />
       <Skeleton className="h-6 w-3/4 mb-8" />
@@ -366,7 +366,7 @@ export default function DashboardPage() {
   );
 
   if (!clientMounted || isLoadingUser) {
-    return renderSkeletons();
+    return renderPageSkeletons();
   }
   
   if (!isFirebaseConfigured && userData?.uid !== 'dummy-admin-id') {
@@ -378,7 +378,7 @@ export default function DashboardPage() {
   }
 
   if (!userData) { 
-     return renderSkeletons(); 
+     return renderPageSkeletons(); 
   }
 
   const RiderView = () => (
@@ -421,7 +421,28 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {isLoadingData && (
+            <div className="space-y-3">
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-4 w-1/2 mt-1" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-4 w-1/3" />
+                </CardContent>
+              </Card>
+               <Card>
+                <CardHeader>
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-4 w-1/3 mt-1" />
+                </CardHeader>
+                 <CardContent>
+                  <Skeleton className="h-4 w-1/4" />
+                </CardContent>
+              </Card>
+            </div>
+          )}
           {!isLoadingData && activeRiderRides.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No active rides.</div>}
           {!isLoadingData && activeRiderRides.map(ride => (
             <Card key={ride.id} className="mb-4">
@@ -445,7 +466,23 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {isLoadingData && (
+            <div className="space-y-2">
+              {[...Array(2)].map((_, i) => (
+                <Card key={i}>
+                  <CardContent className="pt-4">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <Skeleton className="h-5 w-40 mb-1" />
+                        <Skeleton className="h-4 w-60" />
+                      </div>
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
           {!isLoadingData && riderRideHistory.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No past rides.</div>}
           {!isLoadingData && riderRideHistory.map(ride => (
              <Card key={ride.id} className="mb-2">
@@ -505,7 +542,22 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {isLoadingData && isDriverOnline && (
+             <div className="space-y-3">
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-5 w-3/4" />
+                  <Skeleton className="h-4 w-full mt-1" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-4 w-1/2" />
+                </CardContent>
+                <CardFooter>
+                  <Skeleton className="h-8 w-24" />
+                </CardFooter>
+              </Card>
+            </div>
+          )}
           {!isLoadingData && !isDriverOnline && <div className="h-full flex items-center justify-center text-muted-foreground">Go online to see requests.</div>}
           {!isLoadingData && isDriverOnline && incomingRideRequests.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No pending requests.</div>}
           {!isLoadingData && isDriverOnline && incomingRideRequests.map(ride => (
@@ -554,12 +606,19 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> My Vehicle Details</CardTitle>
         </CardHeader>
         <CardContent>
-          {userData?.vehicleDetails ? (
+          {isLoadingData && (
+            <>
+              <Skeleton className="h-5 w-3/4 mb-2" />
+              <Skeleton className="h-10 w-full" />
+            </>
+          )}
+          {!isLoadingData && userData?.vehicleDetails ? (
             <p>{userData.vehicleDetails}</p>
-          ) : (
+          ) : null}
+          {!isLoadingData && !userData?.vehicleDetails && (
             <p className="text-muted-foreground">No vehicle details on file.</p>
           )}
-          <div className="h-10 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2 text-sm">Vehicle detail editing coming soon.</div>
+          {!isLoadingData && <div className="h-10 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2 text-sm">Vehicle detail editing coming soon.</div>}
         </CardContent>
       </Card>
 
@@ -568,7 +627,23 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {isLoadingData && (
+            <div className="space-y-2">
+              {[...Array(2)].map((_, i) => (
+                 <Card key={i}>
+                  <CardContent className="pt-4">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <Skeleton className="h-5 w-52 mb-1" />
+                        <Skeleton className="h-4 w-64" />
+                      </div>
+                      <Skeleton className="h-5 w-24 rounded-full" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
           {!isLoadingData && driverTripHistory.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No trip history.</div>}
           {!isLoadingData && driverTripHistory.map(ride => (
             <Card key={ride.id} className="mb-2">
@@ -618,7 +693,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
-
-    
