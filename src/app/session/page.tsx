@@ -5,13 +5,18 @@ import * as React from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Send, MessageSquare, Loader2 } from 'lucide-react';
+import { Send, MessageSquare, Loader2, AlertTriangle } from 'lucide-react';
 import Image from 'next/image';
+import { getYogaSutraWisdom, type YogaSutraQueryInput } from '@/ai/flows/yoga-sutra-wisdom-flow';
+import { useToast } from '@/hooks/use-toast';
+
 
 export default function SessionPage() {
   const [query, setQuery] = React.useState('');
   const [aiResponse, setAiResponse] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const { toast } = useToast();
 
   const handleSubmitQuery = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -19,14 +24,32 @@ export default function SessionPage() {
 
     setIsLoading(true);
     setAiResponse('');
+    setError(null);
 
-    // Simulate AI processing
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    // Placeholder response
-    setAiResponse(`The ancient texts offer this wisdom regarding "${query}": True understanding comes from within, through dedicated practice and reflection. The path is long, but each step brings clarity.`);
-    setIsLoading(false);
-    setQuery(''); // Clear input after submission
+    try {
+      const result = await getYogaSutraWisdom({ query: query.trim() });
+      setAiResponse(result.wisdom);
+    } catch (err) {
+      console.error("Error fetching wisdom:", err);
+      let errorMessage = "An error occurred while consulting the Guru. Please try again.";
+      if (err instanceof Error) {
+        // Basic check for common Genkit/Gemini issues, can be expanded
+        if (err.message.includes('API key not valid')) {
+          errorMessage = "The Guru is currently unavailable due to an API configuration issue. Please notify support.";
+        } else if (err.message.includes('Quota')) {
+            errorMessage = "The Guru is experiencing high demand. Please try again later.";
+        }
+      }
+      setError(errorMessage);
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+      setQuery(''); // Clear input after submission
+    }
   };
 
   return (
@@ -63,15 +86,37 @@ export default function SessionPage() {
                 rows={4}
                 className="border-primary/50 focus:border-primary focus:ring-primary/50"
                 disabled={isLoading}
+                aria-label="Your question or reflection for the Digital Guru"
               />
             </div>
-            <Button type="submit" className="w-full bg-accent text-accent-foreground hover:bg-accent/90" isLoading={isLoading} disabled={isLoading}>
+            <Button type="submit" className="w-full bg-accent text-accent-foreground hover:bg-accent/90" isLoading={isLoading} disabled={isLoading || !query.trim()}>
               <Send className="mr-2 h-5 w-5" />
               Submit to the Guru
             </Button>
           </form>
 
-          {aiResponse && !isLoading && (
+          {isLoading && (
+            <div className="mt-6 flex flex-col items-center justify-center text-muted-foreground">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
+              <p>The Guru is contemplating...</p>
+            </div>
+          )}
+          
+          {error && !isLoading && (
+            <Card className="mt-6 bg-destructive/10 border-destructive/50 text-destructive">
+              <CardHeader>
+                <CardTitle className="text-xl flex items-center">
+                  <AlertTriangle className="mr-2 h-5 w-5" />
+                  An Error Occurred
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>{error}</p>
+              </CardContent>
+            </Card>
+          )}
+
+          {aiResponse && !isLoading && !error && (
             <Card className="mt-6 bg-muted/30 border-primary/20">
               <CardHeader>
                 <CardTitle className="text-xl flex items-center text-primary">
@@ -85,12 +130,6 @@ export default function SessionPage() {
             </Card>
           )}
 
-          {isLoading && (
-            <div className="mt-6 flex flex-col items-center justify-center text-muted-foreground">
-              <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
-              <p>The Guru is contemplating...</p>
-            </div>
-          )}
         </CardContent>
       </Card>
     </div>
