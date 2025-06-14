@@ -26,6 +26,8 @@ export default function PayoutSettingsCard({
   isLoading,
   isDummyAdmin,
 }: PayoutSettingsCardProps) {
+  const showSkeletons = isLoading && !currentPayoutDetails && !payoutSettingsInput && !isDummyAdmin;
+
   return (
     <Card className="md:col-span-2">
       <CardHeader>
@@ -34,42 +36,41 @@ export default function PayoutSettingsCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {isLoading && !currentPayoutDetails && !payoutSettingsInput && !isDummyAdmin ? (
+        {showSkeletons ? (
           <>
-            <Skeleton className="h-5 w-1/2 mb-3" />
-            <Skeleton className="h-10 w-full mb-2" />
-            <Skeleton className="h-10 w-1/3" />
+            <Skeleton className="h-5 w-1/2 mb-3" /> {/* For "Current:" or "No settings" text */}
+            <Skeleton className="h-10 w-full mb-2" /> {/* For Input field */}
+            <Skeleton className="h-10 w-1/3" /> {/* For Button */}
           </>
-        ) : currentPayoutDetails && !payoutSettingsInput && !isLoading ? (
-          <p className="mb-2">Current: {currentPayoutDetails}</p>
         ) : (
-          (!isDummyAdmin && !currentPayoutDetails && !isLoading && !payoutSettingsInput) && 
-          <p className="text-muted-foreground mb-2">No payout settings on file.</p>
+          <>
+            {currentPayoutDetails ? (
+              <p className="mb-2">Current: {currentPayoutDetails}</p>
+            ) : !isLoading ? (
+              <p className="text-muted-foreground mb-2">No payout settings on file.</p>
+            ) : null}
+            
+            <div>
+              <Label htmlFor="payout-settings-input">
+                {currentPayoutDetails ? "Update Payout Information" : "Add Payout Information"}
+              </Label>
+              <Input 
+                id="payout-settings-input" 
+                placeholder="e.g., Bank Name, Account Type ****1234" 
+                value={payoutSettingsInput}
+                onChange={(e) => setPayoutSettingsInput(e.target.value)}
+                disabled={isLoading}
+              />
+            </div>
+            <Button 
+              onClick={handleUpdatePayoutSettings} 
+              className="w-full sm:w-auto"
+              isLoading={isLoading}
+            >
+              {currentPayoutDetails ? "Update Payout Settings" : "Save Payout Settings"}
+            </Button>
+          </>
         )}
-        {(isDummyAdmin && !currentPayoutDetails && !payoutSettingsInput && !isLoading) && (
-          <p className="text-muted-foreground mb-2">No payout settings on file.</p>
-        )}
-        {currentPayoutDetails && payoutSettingsInput && !isLoading && currentPayoutDetails !== payoutSettingsInput && (
-          <p className="mb-2 text-sm text-muted-foreground">Current: {currentPayoutDetails}</p>
-        )}
-        
-        <div>
-          <Label htmlFor="payout-settings-input">Payout Information</Label>
-          <Input 
-            id="payout-settings-input" 
-            placeholder="e.g., Bank Name, Account Type ****1234" 
-            value={payoutSettingsInput}
-            onChange={(e) => setPayoutSettingsInput(e.target.value)}
-            disabled={isLoading}
-          />
-        </div>
-        <Button 
-          onClick={handleUpdatePayoutSettings} 
-          className="w-full sm:w-auto"
-          isLoading={isLoading}
-        >
-          Update Payout Settings
-        </Button>
       </CardContent>
     </Card>
   );

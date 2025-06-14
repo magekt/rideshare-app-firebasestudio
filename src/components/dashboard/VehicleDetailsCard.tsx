@@ -26,6 +26,8 @@ export default function VehicleDetailsCard({
   isLoading,
   isDummyAdmin,
 }: VehicleDetailsCardProps) {
+  const showSkeletons = isLoading && !currentVehicleDetails && !vehicleInput && !isDummyAdmin;
+
   return (
     <Card className="md:col-span-2">
       <CardHeader>
@@ -34,42 +36,41 @@ export default function VehicleDetailsCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {isLoading && !currentVehicleDetails && !vehicleInput && !isDummyAdmin ? (
+        {showSkeletons ? (
           <>
-            <Skeleton className="h-5 w-3/4 mb-3" />
-            <Skeleton className="h-10 w-full mb-2" />
-            <Skeleton className="h-10 w-1/3" />
+            <Skeleton className="h-5 w-3/4 mb-3" /> {/* For "Current:" or "No details" text */}
+            <Skeleton className="h-10 w-full mb-2" /> {/* For Input field */}
+            <Skeleton className="h-10 w-1/3" /> {/* For Button */}
           </>
-        ) : currentVehicleDetails && !vehicleInput && !isLoading ? (
-          <p className="mb-2">Current: {currentVehicleDetails}</p>
         ) : (
-          (!isDummyAdmin && !currentVehicleDetails && !isLoading && !vehicleInput) && 
-          <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
+          <>
+            {currentVehicleDetails ? (
+              <p className="mb-2">Current: {currentVehicleDetails}</p>
+            ) : !isLoading ? (
+              <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
+            ) : null}
+            
+            <div>
+              <Label htmlFor="vehicle-details-input">
+                {currentVehicleDetails ? "Update Vehicle Information" : "Add Vehicle Information"}
+              </Label>
+              <Input 
+                id="vehicle-details-input" 
+                placeholder="e.g., Toyota Camry - Red - XYZ123" 
+                value={vehicleInput}
+                onChange={(e) => setVehicleInput(e.target.value)}
+                disabled={isLoading}
+              />
+            </div>
+            <Button 
+              onClick={handleUpdateVehicleDetails} 
+              className="w-full sm:w-auto"
+              isLoading={isLoading}
+            >
+              {currentVehicleDetails ? "Update Vehicle Details" : "Save Vehicle Details"}
+            </Button>
+          </>
         )}
-        {(isDummyAdmin && !currentVehicleDetails && !vehicleInput && !isLoading) && (
-          <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
-        )}
-        {currentVehicleDetails && vehicleInput && !isLoading && currentVehicleDetails !== vehicleInput && (
-          <p className="mb-2 text-sm text-muted-foreground">Current: {currentVehicleDetails}</p>
-        )}
-        
-        <div>
-          <Label htmlFor="vehicle-details-input">Vehicle Information</Label>
-          <Input 
-            id="vehicle-details-input" 
-            placeholder="e.g., Toyota Camry - Red - XYZ123" 
-            value={vehicleInput}
-            onChange={(e) => setVehicleInput(e.target.value)}
-            disabled={isLoading}
-          />
-        </div>
-        <Button 
-          onClick={handleUpdateVehicleDetails} 
-          className="w-full sm:w-auto"
-          isLoading={isLoading}
-        >
-          Update Vehicle Details
-        </Button>
       </CardContent>
     </Card>
   );
