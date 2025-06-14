@@ -5,7 +5,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePathname } from 'next/navigation';
-import { UserCircle, LogOut, AlertTriangle } from 'lucide-react'; // Added AlertTriangle
+import { UserCircle, LogOut, AlertTriangle } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,14 +15,25 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { isFirebaseConfigured, auth } from '@/lib/firebase'; 
-import type { User } from 'firebase/auth';
+import { isFirebaseConfigured, auth } from '@/lib/firebase';
+import type { User as FirebaseUserType } from 'firebase/auth';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DUMMY_ADMIN_STORAGE_KEY } from '@/lib/dev-constants';
+import { 
+  DUMMY_ADMIN_STORAGE_KEY,
+  DUMMY_ADMIN_RIDER_EMAIL,
+  DUMMY_ADMIN_DRIVER_EMAIL
+} from '@/lib/dev-constants';
+
+interface DisplayUser {
+  displayName: string | null;
+  email: string | null;
+  photoURL?: string | null;
+}
 
 export default function AuthLinks() {
   const pathname = usePathname();
-  const [user, setUser] = React.useState<User | null>(null);
+  const [firebaseUser, setFirebaseUser] = React.useState<FirebaseUserType | null>(null);
+  const [simulatedUser, setSimulatedUser] = React.useState<DisplayUser | null>(null);
   const [isLoadingAuth, setIsLoadingAuth] = React.useState(true);
   const [clientMounted, setClientMounted] = React.useState(false);
 
@@ -33,41 +44,62 @@ export default function AuthLinks() {
   React.useEffect(() => {
     if (!clientMounted) return;
 
-    if (isFirebaseConfigured && auth) {
-      const unsubscribe = auth.onAuthStateChanged((currentUser) => {
-        setUser(currentUser);
-        setIsLoadingAuth(false);
+    setIsLoadingAuth(true); // Reset loading state on re-evaluation
+    const dummyRole = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY) as 'rider' | 'driver' | null;
+
+    if (dummyRole) {
+      setSimulatedUser({
+        displayName: `Dummy Admin (${dummyRole.charAt(0).toUpperCase() + dummyRole.slice(1)})`,
+        email: dummyRole === 'rider' ? DUMMY_ADMIN_RIDER_EMAIL : DUMMY_ADMIN_DRIVER_EMAIL,
+        photoURL: null,
       });
-      return () => unsubscribe();
+      setFirebaseUser(null); // Ensure no conflict with real user state
+      setIsLoadingAuth(false);
     } else {
-      setIsLoadingAuth(false); // Firebase not configured, so not loading auth state
+      setSimulatedUser(null); // Clear simulated user if key is gone
+      if (isFirebaseConfigured && auth) {
+        const unsubscribe = auth.onAuthStateChanged((currentUser) => {
+          setFirebaseUser(currentUser);
+          setIsLoadingAuth(false);
+        });
+        return () => unsubscribe();
+      } else {
+        setFirebaseUser(null); // Ensure firebaseUser is also null if not configured
+        setIsLoadingAuth(false);
+      }
     }
-  }, [clientMounted]);
+  }, [clientMounted, pathname]); // Re-evaluate if pathname changes (e.g., after logout/login navigation)
 
   const handleLogout = async () => {
     if (clientMounted) {
-      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clear dummy mode if active
+      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
     }
+    setSimulatedUser(null); // Clear simulated user state immediately
+
     if (auth) {
       try {
-        await auth.signOut();
-        // setUser(null); // Handled by onAuthStateChanged
+        await auth.signOut(); // This will trigger onAuthStateChanged -> setFirebaseUser(null)
+                              // and useEffect will re-run due to pathname change on navigation
       } catch (error) {
         console.error("Error signing out: ", error);
       }
     }
+    // A redirect typically happens after logout, triggering the useEffect.
+    // If not, states are already cleared.
   };
 
   if (!clientMounted || isLoadingAuth) {
     return (
       <div className="flex items-center space-x-2">
         <Skeleton className="h-8 w-16 rounded-md" />
-        <Skeleton className="h-8 w-16 rounded-md" />
+        <Skeleton className="h-8 w-8 rounded-full" />
       </div>
     );
   }
 
-  if (!isFirebaseConfigured) { // Checked after client mount
+  const displayUser = simulatedUser || firebaseUser;
+
+  if (!isFirebaseConfigured && !simulatedUser) { 
      return (
       <div className="flex items-center text-xs text-destructive font-semibold">
         <AlertTriangle className="mr-1 h-4 w-4" />
@@ -76,15 +108,19 @@ export default function AuthLinks() {
     );
   }
 
-  if (user) {
+  if (displayUser) {
+    const userDisplayName = displayUser.displayName || 'User';
+    const userEmail = displayUser.email;
+    const userInitial = userDisplayName ? userDisplayName.charAt(0).toUpperCase() : (userEmail ? userEmail.charAt(0).toUpperCase() : '?');
+
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="relative h-8 w-8 rounded-full">
             <Avatar className="h-8 w-8">
-              <AvatarImage src={user.photoURL || undefined} alt={user.displayName || user.email || 'User'} />
+              {displayUser.photoURL && <AvatarImage src={displayUser.photoURL} alt={userDisplayName} />}
               <AvatarFallback>
-                {user.displayName ? user.displayName.charAt(0).toUpperCase() : user.email ? user.email.charAt(0).toUpperCase() : <UserCircle className="h-5 w-5" />}
+                {userInitial !== '?' ? userInitial : <UserCircle className="h-5 w-5" />}
               </AvatarFallback>
             </Avatar>
           </Button>
@@ -92,10 +128,12 @@ export default function AuthLinks() {
         <DropdownMenuContent className="w-56" align="end" forceMount>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
-              <p className="text-sm font-medium leading-none">{user.displayName || 'User'}</p>
-              <p className="text-xs leading-none text-muted-foreground">
-                {user.email}
-              </p>
+              <p className="text-sm font-medium leading-none">{userDisplayName}</p>
+              {userEmail && 
+                <p className="text-xs leading-none text-muted-foreground">
+                  {userEmail}
+                </p>
+              }
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -115,6 +153,7 @@ export default function AuthLinks() {
     );
   }
 
+  // Hide login/signup on auth pages, show on other pages if not logged in
   if (pathname === '/login' || pathname === '/signup') {
     return null;
   }
