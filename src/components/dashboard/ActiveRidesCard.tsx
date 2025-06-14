@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListOrdered } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 // Defines the structure for a ride request object
 interface RideRequest {
@@ -72,35 +73,37 @@ export default function ActiveRidesCard({
             No active rides.
           </div>
         ) : (
-          activeRides.map(ride => (
-            <Card key={ride.id} className="mb-4">
-              <CardHeader>
-                <CardTitle className="text-base">To: {ride.destination}</CardTitle>
-                <CardDescription>
-                  From: {ride.origin} - Status: {ride.status.replace('_', ' ')} <br />
-                  Requested: {formatRideTimestamp(ride.createdAt)} <br />
-                  Est. Price: ${ride.price ?? 'N/A'}
-                </CardDescription>
-              </CardHeader>
-              {ride.driverName && (
-                <CardContent>
-                  <p className="text-sm">Driver: {ride.driverName}</p>
-                </CardContent>
-              )}
-              {(ride.status === 'pending' || ride.status === 'accepted' || ride.status === 'in_progress') && (
-                <CardFooter>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => handleCancelRide(ride.id)}
-                    isLoading={isLoading} // Use the main isLoading for the button too
-                  >
-                    Cancel Request
-                  </Button>
-                </CardFooter>
-              )}
-            </Card>
-          ))
+          <ScrollArea className="h-[20rem] pr-3">
+            {activeRides.map(ride => (
+              <Card key={ride.id} className="mb-4">
+                <CardHeader>
+                  <CardTitle className="text-base">To: {ride.destination}</CardTitle>
+                  <CardDescription>
+                    From: {ride.origin} - Status: {ride.status.replace('_', ' ')} <br />
+                    Requested: {formatRideTimestamp(ride.createdAt)} <br />
+                    Est. Price: ${ride.price ?? 'N/A'}
+                  </CardDescription>
+                </CardHeader>
+                {ride.driverName && (
+                  <CardContent>
+                    <p className="text-sm">Driver: {ride.driverName}</p>
+                  </CardContent>
+                )}
+                {(ride.status === 'pending' || ride.status === 'accepted' || ride.status === 'in_progress') && (
+                  <CardFooter>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => handleCancelRide(ride.id)}
+                      isLoading={isLoading} 
+                    >
+                      Cancel Request
+                    </Button>
+                  </CardFooter>
+                )}
+              </Card>
+            ))}
+          </ScrollArea>
         )}
       </CardContent>
     </Card>

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListOrdered } from 'lucide-react';
 import type { RideRequest } from '@/app/(app)/dashboard/page';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface IncomingRideRequestsCardProps {
   incomingRideRequests: RideRequest[];
@@ -64,30 +65,39 @@ export default function IncomingRideRequestsCard({
             No pending requests.
           </div>
         ) : (
-          isDriverOnline && incomingRideRequests.map(ride => (
-            <Card key={ride.id} className="mb-4">
-              <CardHeader>
-                <CardTitle className="text-base">New Request!</CardTitle>
-                <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm">
-                  Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price ?? 'N/A'} <br />
-                  Requested: {formatRideTimestamp(ride.createdAt)}
-                </p>
-              </CardContent>
-              <CardFooter>
-                <Button
-                  size="sm"
-                  onClick={() => handleAcceptRide(ride.id)}
-                  isLoading={isLoading}
-                  disabled={!!activeDriverRide}
-                >
-                  Accept Ride
-                </Button>
-              </CardFooter>
-            </Card>
-          ))
+           isDriverOnline && incomingRideRequests.length > 0 ? (
+            <ScrollArea className="h-[20rem] pr-3">
+              {incomingRideRequests.map(ride => (
+                <Card key={ride.id} className="mb-4">
+                  <CardHeader>
+                    <CardTitle className="text-base">New Request!</CardTitle>
+                    <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm">
+                      Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price ?? 'N/A'} <br />
+                      Requested: {formatRideTimestamp(ride.createdAt)}
+                    </p>
+                  </CardContent>
+                  <CardFooter>
+                    <Button
+                      size="sm"
+                      onClick={() => handleAcceptRide(ride.id)}
+                      isLoading={isLoading}
+                      disabled={!!activeDriverRide}
+                    >
+                      Accept Ride
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </ScrollArea>
+          ) : ( 
+            isDriverOnline && 
+            <div className="h-full flex items-center justify-center text-muted-foreground">
+              No pending requests.
+            </div>
+          )
         )}
       </CardContent>
     </Card>

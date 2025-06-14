@@ -6,6 +6,7 @@ import type { Timestamp } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { History } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 // Defines the structure for a ride request object
 interface RideRequest {
@@ -73,35 +74,43 @@ export default function UserActivityHistoryCard({
             {emptyStateText}
           </div>
         ) : (
-          historyItems.map(ride => (
-            <Card key={ride.id} className="mb-2">
-              <CardContent className="pt-4">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-semibold">To: {ride.destination}</p>
-                    <p className="text-sm text-muted-foreground">
-                      From: {ride.origin}
-                      {userRoleForContext === 'rider' && ride.driverName && ` - Driver: ${ride.driverName}`}
-                      {userRoleForContext === 'driver' && ` - Rider: ${ride.riderName}`}
-                      <br />
-                      {userRoleForContext === 'rider' ? `Est. Price: $${ride.price ?? 'N/A'}` : `Est. Earnings: $${ride.price ?? 'N/A'}`}
-                      <br />
-                      Date: {formatRideTimestamp(ride.createdAt)}
-                    </p>
-                  </div>
-                  <span
-                    className={`px-2 py-1 text-xs rounded-full ${
-                      ride.status === 'completed' ? 'bg-green-100 text-green-700'
-                        : ride.status === 'cancelled' ? 'bg-red-100 text-red-700'
-                        : 'bg-yellow-100 text-yellow-700' 
-                    }`}
-                  >
-                    {ride.status.replace('_', ' ')}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-          ))
+          historyItems.length > 0 ? (
+            <ScrollArea className="h-[20rem] pr-3">
+              {historyItems.map(ride => (
+                <Card key={ride.id} className="mb-2">
+                  <CardContent className="pt-4">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="font-semibold">To: {ride.destination}</p>
+                        <p className="text-sm text-muted-foreground">
+                          From: {ride.origin}
+                          {userRoleForContext === 'rider' && ride.driverName && ` - Driver: ${ride.driverName}`}
+                          {userRoleForContext === 'driver' && ` - Rider: ${ride.riderName}`}
+                          <br />
+                          {userRoleForContext === 'rider' ? `Est. Price: $${ride.price ?? 'N/A'}` : `Est. Earnings: $${ride.price ?? 'N/A'}`}
+                          <br />
+                          Date: {formatRideTimestamp(ride.createdAt)}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-1 text-xs rounded-full ${
+                          ride.status === 'completed' ? 'bg-green-100 text-green-700'
+                            : ride.status === 'cancelled' ? 'bg-red-100 text-red-700'
+                            : 'bg-yellow-100 text-yellow-700' 
+                        }`}
+                      >
+                        {ride.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </ScrollArea>
+          ) : (
+             <div className="h-full flex items-center justify-center text-muted-foreground">
+                {emptyStateText}
+             </div>
+          )
         )}
       </CardContent>
     </Card>
