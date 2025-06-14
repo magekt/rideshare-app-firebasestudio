@@ -80,8 +80,11 @@ export default function AuthLinks() {
     if (auth) {
       try {
         await auth.signOut();
+        // No explicit redirect here, auth state change should trigger dashboard/login push
       } catch (error) {
         console.error("Error signing out: ", error);
+        // Optionally, inform the user if sign-out fails, though it's rare.
+        // toast({ title: "Logout Failed", description: "Could not sign out. Please try again.", variant: "destructive" });
       }
     }
   };
