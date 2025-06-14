@@ -60,7 +60,7 @@ RideShare App is a modern, responsive ridesharing application built with Next.js
     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_firebase_messaging_sender_id
     NEXT_PUBLIC_FIREBASE_APP_ID=your_firebase_app_id
     # Optional, for Firebase Analytics
-    # NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=your_firebase_measurement_id 
+    # NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=your_firebase_measurement_id
     ```
     You can find these values in your Firebase project settings:
     Project Settings > General > Your apps > SDK setup and configuration.
@@ -129,3 +129,4 @@ Please make sure to update tests as appropriate.
 ## License
 
 [MIT](LICENSE.md) (Assuming MIT, add a LICENSE.md file if needed)
+
