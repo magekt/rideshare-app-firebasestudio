@@ -44,10 +44,10 @@ export default function LoginPage() {
   });
 
   const onSubmit: SubmitHandler<LoginFormValues> = async (data) => {
-    if (!isFirebaseConfigured || !auth) {
+    if (!clientMounted || !isFirebaseConfigured || !auth) {
       toast({
         title: 'Configuration Error',
-        description: 'Firebase is not configured. Cannot process login.',
+        description: 'Firebase is not configured or client not ready. Cannot process login.',
         variant: 'destructive',
       });
       return;
@@ -63,13 +63,27 @@ export default function LoginPage() {
       router.push('/dashboard');
     } catch (error: any) {
       console.error('Login error:', error);
-      const errorMessage = error.code === 'auth/invalid-credential' 
-        ? 'Invalid email or password.'
-        : error.code === 'auth/user-not-found'
-        ? 'No user found with this email.'
-        : error.code === 'auth/wrong-password'
-        ? 'Incorrect password.'
-        : 'An unexpected error occurred. Please try again.';
+      let errorMessage = 'An unexpected error occurred during login. Please try again.';
+      if (error.code) {
+        switch (error.code) {
+          case 'auth/invalid-api-key':
+          case 'auth/api-key-not-valid': // Catching the specific logged error as well
+            errorMessage = 'Firebase API Key is not valid. Please check your environment configuration (.env.local).';
+            break;
+          case 'auth/invalid-credential':
+            errorMessage = 'Invalid email or password. Please check your credentials.';
+            break;
+          case 'auth/user-not-found':
+            errorMessage = 'No user found with this email.';
+            break;
+          case 'auth/wrong-password':
+            errorMessage = 'Incorrect password.';
+            break;
+          case 'auth/network-request-failed':
+            errorMessage = 'Network error. Please check your internet connection and try again.';
+            break;
+        }
+      }
       toast({
         title: 'Login Failed',
         description: errorMessage,
@@ -153,7 +167,7 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading}>
+              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading || !clientMounted || !isFirebaseConfigured}>
                 Login
               </Button>
             </form>
