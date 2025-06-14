@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History, CreditCard, Banknote, AlertTriangle } from 'lucide-react';
+import { UserCircle, Loader2, Navigation, CircleDot, CheckCircle2, XCircle, Hourglass, Car, User, MapPin, ListOrdered, History, CreditCard, Banknote, AlertTriangle, CarFront, ToggleRight } from 'lucide-react';
 import { useForm, SubmitHandler, UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -116,7 +116,10 @@ const RiderView: React.FC<RiderViewProps> = ({
   <>
     <Card>
       <CardHeader>
-        <CardTitle>Request a Ride</CardTitle>
+        <CardTitle className="flex items-center">
+          <CarFront className="mr-2 h-5 w-5 text-primary" />
+          Request a Ride
+        </CardTitle>
         <CardDescription>Set your pickup and destination to find a ride.</CardDescription>
       </CardHeader>
       <CardContent>
@@ -278,7 +281,10 @@ const DriverView: React.FC<DriverViewProps> = ({
   <>
     <Card>
       <CardHeader>
-        <CardTitle>Driver Mode</CardTitle>
+        <CardTitle className="flex items-center">
+          <ToggleRight className="mr-2 h-5 w-5 text-primary" />
+          Driver Mode
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex items-center space-x-2">
@@ -603,7 +609,7 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['accepted', 'in_progress']),
-        limit(1) // A driver can only have one active ride they are servicing
+        limit(1) 
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         if (!snapshot.empty) {
@@ -779,7 +785,7 @@ export default function DashboardPage() {
 
       await updateDoc(rideDocRef, updateData as DocumentData);
 
-      if (newStatus === 'completed') {
+      if (newStatus === 'completed' && userData) {
         toast({ title: "Ride Completed!", description: `Your earnings of $${currentRideData.driverEarnings.toFixed(2)} will be processed to ${userData.payoutAccountDisplay || 'your account'}.` });
       } else if (newStatus === 'cancelled') {
         toast({ title: "Ride Cancelled", description: `The ride has been cancelled.` });
@@ -926,7 +932,7 @@ export default function DashboardPage() {
           <div className="flex items-center space-x-3">
             <UserCircle className="h-8 w-8 text-primary" />
             <CardTitle className="text-2xl md:text-3xl">
-              {userData?.userType === 'rider' ? 'Rider Dashboard' : 'Driver Dashboard'}
+              {(userData && userData.userType === 'rider') ? 'Rider Dashboard' : (userData && userData.userType === 'driver') ? 'Driver Dashboard' : 'User Dashboard'}
             </CardTitle>
           </div>
           <CardDescription>
@@ -934,7 +940,7 @@ export default function DashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {userData?.userType === 'rider' && (
+          {userData && userData.userType === 'rider' && (
             <RiderView
               userData={userData}
               rideRequestForm={rideRequestForm}
@@ -948,7 +954,7 @@ export default function DashboardPage() {
             />
           )}
 
-          {userData?.userType === 'driver' && (
+          {userData && userData.userType === 'driver' && (
             <DriverView
               userData={userData}
               isDriverOnline={isDriverOnline}
@@ -987,3 +993,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
