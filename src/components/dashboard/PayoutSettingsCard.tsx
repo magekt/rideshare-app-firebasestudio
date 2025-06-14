@@ -14,7 +14,8 @@ interface PayoutSettingsCardProps {
   setPayoutSettingsInput: (value: string) => void;
   handleUpdatePayoutSettings: () => Promise<void>;
   currentPayoutDetails?: string;
-  isLoading: boolean;
+  isLoading: boolean; // Overall data loading for the card/page
+  isSubmittingUpdate: boolean; // Specific to this update action
   isDummyAdmin: boolean;
 }
 
@@ -24,9 +25,10 @@ export default function PayoutSettingsCard({
   handleUpdatePayoutSettings,
   currentPayoutDetails,
   isLoading,
+  isSubmittingUpdate,
   isDummyAdmin,
 }: PayoutSettingsCardProps) {
-  const showSkeletons = isLoading && !isDummyAdmin;
+  const showSkeletons = isLoading && !isDummyAdmin && !currentPayoutDetails && !payoutSettingsInput;
 
   return (
     <Card className="md:col-span-2">
@@ -38,17 +40,18 @@ export default function PayoutSettingsCard({
       <CardContent className="space-y-3">
         {showSkeletons ? (
           <>
-            <Skeleton className="h-5 w-1/2 mb-3" /> {/* For "Current:" or "No settings" text */}
-            <Skeleton className="h-10 w-full mb-2" /> {/* For Input field */}
-            <Skeleton className="h-10 w-1/3" /> {/* For Button */}
+            <Skeleton className="h-5 w-1/2 mb-3" /> 
+            <Skeleton className="h-10 w-full mb-2" /> 
+            <Skeleton className="h-10 w-1/3" /> 
           </>
         ) : (
           <>
-            {currentPayoutDetails ? (
+            {currentPayoutDetails && !isLoading ? (
               <p className="mb-2">Current: {currentPayoutDetails}</p>
-            ) : !isLoading ? ( // Show "No payout settings" only if not loading and no details exist
+            ) : !isLoading && !currentPayoutDetails ? ( 
               <p className="text-muted-foreground mb-2">No payout settings on file.</p>
             ) : null}
+            {isLoading && !isDummyAdmin && currentPayoutDetails && <Skeleton className="h-5 w-1/2 mb-3" />}
             
             <div>
               <Label htmlFor="payout-settings-input">
@@ -59,14 +62,14 @@ export default function PayoutSettingsCard({
                 placeholder="e.g., Bank Name, Account Type ****1234" 
                 value={payoutSettingsInput}
                 onChange={(e) => setPayoutSettingsInput(e.target.value)}
-                disabled={isLoading} // Disable input if overall data is loading
+                disabled={isLoading || isSubmittingUpdate} 
               />
             </div>
             <Button 
               onClick={handleUpdatePayoutSettings} 
               className="w-full sm:w-auto"
-              isLoading={isLoading && !payoutSettingsInput && !currentPayoutDetails} // Button's own loading more tied to action or initial empty state load
-              disabled={isLoading} // Disable button if overall data is loading
+              isLoading={isSubmittingUpdate} 
+              disabled={isLoading || isSubmittingUpdate} 
             >
               {currentPayoutDetails ? "Update Payout Settings" : "Save Payout Settings"}
             </Button>
@@ -76,3 +79,4 @@ export default function PayoutSettingsCard({
     </Card>
   );
 }
+

@@ -77,13 +77,18 @@ export default function DashboardPage() {
   const [activeRiderRides, setActiveRiderRides] = React.useState<RideRequest[]>([]);
   const [riderRideHistory, setRiderRideHistory] = React.useState<RideRequest[]>([]);
   const [paymentMethodInput, setPaymentMethodInput] = React.useState('');
+  const [isUpdatingPaymentMethod, setIsUpdatingPaymentMethod] = React.useState(false);
+
 
   const [isDriverOnline, setIsDriverOnline] = React.useState(false);
   const [incomingRideRequests, setIncomingRideRequests] = React.useState<RideRequest[]>([]);
   const [activeDriverRide, setActiveDriverRide] = React.useState<RideRequest | null>(null);
   const [driverTripHistory, setDriverTripHistory] = React.useState<RideRequest[]>([]);
   const [vehicleInput, setVehicleInput] = React.useState('');
+  const [isUpdatingVehicleDetails, setIsUpdatingVehicleDetails] = React.useState(false);
   const [payoutSettingsInput, setPayoutSettingsInput] = React.useState('');
+  const [isUpdatingPayoutSettings, setIsUpdatingPayoutSettings] = React.useState(false);
+
 
   const [isTogglingOnlineStatus, setIsTogglingOnlineStatus] = React.useState(false);
   const [acceptingRideId, setAcceptingRideId] = React.useState<string | null>(null);
@@ -527,71 +532,80 @@ export default function DashboardPage() {
   };
 
   const handleUpdateVehicleDetails = async () => {
-    if (userData?.uid === 'dummy-admin-id') {
-      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
-      toast({ title: "Dummy Admin Action", description: "Vehicle details updated locally (simulated).", variant: "default" });
-      return;
-    }
-
-    if (!db || !firebaseUser) {
-      toast({ title: "Error", description: "Cannot update vehicle details. User or database not available.", variant: "destructive" });
-      return;
-    }
-
-    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    setIsUpdatingVehicleDetails(true);
     try {
+      if (userData?.uid === 'dummy-admin-id') {
+        setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
+        toast({ title: "Dummy Admin Action", description: "Vehicle details updated locally (simulated).", variant: "default" });
+        return;
+      }
+
+      if (!db || !firebaseUser) {
+        toast({ title: "Error", description: "Cannot update vehicle details. User or database not available.", variant: "destructive" });
+        return;
+      }
+
+      const userDocRef = doc(db, 'users', firebaseUser.uid);
       await updateDoc(userDocRef, { vehicleDetails: vehicleInput });
       setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
       toast({ title: "Vehicle Details Updated", description: "Your vehicle information has been saved." });
     } catch (error) {
       console.error("Error updating vehicle details:", error);
       toast({ title: "Update Failed", description: "Could not update vehicle details. Please try again.", variant: "destructive" });
+    } finally {
+      setIsUpdatingVehicleDetails(false);
     }
   };
 
   const handleUpdatePaymentMethod = async () => {
-    if (userData?.uid === 'dummy-admin-id' && userData.role === 'rider') {
-      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
-      toast({ title: "Dummy Admin Action", description: "Payment method updated locally (simulated).", variant: "default" });
-      return;
-    }
-
-    if (!db || !firebaseUser || userData?.role !== 'rider') {
-      toast({ title: "Error", description: "Cannot update payment method. User, database not available, or invalid role.", variant: "destructive" });
-      return;
-    }
-
-    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    setIsUpdatingPaymentMethod(true);
     try {
+      if (userData?.uid === 'dummy-admin-id' && userData.role === 'rider') {
+        setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
+        toast({ title: "Dummy Admin Action", description: "Payment method updated locally (simulated).", variant: "default" });
+        return;
+      }
+
+      if (!db || !firebaseUser || userData?.role !== 'rider') {
+        toast({ title: "Error", description: "Cannot update payment method. User, database not available, or invalid role.", variant: "destructive" });
+        return;
+      }
+
+      const userDocRef = doc(db, 'users', firebaseUser.uid);
       await updateDoc(userDocRef, { paymentMethod: paymentMethodInput });
       setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
       toast({ title: "Payment Method Updated", description: "Your payment information has been saved." });
     } catch (error) {
       console.error("Error updating payment method:", error);
       toast({ title: "Update Failed", description: "Could not update payment method. Please try again.", variant: "destructive" });
+    } finally {
+      setIsUpdatingPaymentMethod(false);
     }
   };
 
   const handleUpdatePayoutSettings = async () => {
-    if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
-      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
-      toast({ title: "Dummy Admin Action", description: "Payout settings updated locally (simulated).", variant: "default" });
-      return;
-    }
-
-    if (!db || !firebaseUser || userData?.role !== 'driver') {
-      toast({ title: "Error", description: "Cannot update payout settings. User, database not available, or invalid role.", variant: "destructive" });
-      return;
-    }
-
-    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    setIsUpdatingPayoutSettings(true);
     try {
+      if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
+        setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
+        toast({ title: "Dummy Admin Action", description: "Payout settings updated locally (simulated).", variant: "default" });
+        return;
+      }
+
+      if (!db || !firebaseUser || userData?.role !== 'driver') {
+        toast({ title: "Error", description: "Cannot update payout settings. User, database not available, or invalid role.", variant: "destructive" });
+        return;
+      }
+
+      const userDocRef = doc(db, 'users', firebaseUser.uid);
       await updateDoc(userDocRef, { payoutDetails: payoutSettingsInput });
       setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
       toast({ title: "Payout Settings Updated", description: "Your payout information has been saved." });
     } catch (error) {
       console.error("Error updating payout settings:", error);
       toast({ title: "Update Failed", description: "Could not update payout settings. Please try again.", variant: "destructive" });
+    } finally {
+      setIsUpdatingPayoutSettings(false);
     }
   };
 
@@ -714,6 +728,7 @@ export default function DashboardPage() {
           handleUpdatePaymentMethod={handleUpdatePaymentMethod}
           currentPaymentMethod={userData?.paymentMethod}
           isLoading={isLoadingData}
+          isSubmittingUpdate={isUpdatingPaymentMethod}
           isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
       </div>
@@ -794,6 +809,7 @@ export default function DashboardPage() {
           handleUpdateVehicleDetails={handleUpdateVehicleDetails}
           currentVehicleDetails={userData?.vehicleDetails}
           isLoading={isLoadingData}
+          isSubmittingUpdate={isUpdatingVehicleDetails}
           isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
 
@@ -813,6 +829,7 @@ export default function DashboardPage() {
           handleUpdatePayoutSettings={handleUpdatePayoutSettings}
           currentPayoutDetails={userData?.payoutDetails}
           isLoading={isLoadingData}
+          isSubmittingUpdate={isUpdatingPayoutSettings}
           isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
       </div>
@@ -833,3 +850,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
