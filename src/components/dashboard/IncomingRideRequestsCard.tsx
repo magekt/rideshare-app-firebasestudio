@@ -6,7 +6,7 @@ import type { Timestamp } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ListOrdered, Info } from 'lucide-react'; // Added Info icon
+import { ListOrdered, Info } from 'lucide-react'; 
 import type { RideRequest } from '@/app/(app)/dashboard/page';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -18,6 +18,7 @@ interface IncomingRideRequestsCardProps {
   activeDriverRide: RideRequest | null;
   handleAcceptRide: (rideId: string) => void;
   formatRideTimestamp: (timestamp: Timestamp | Date | undefined) => string;
+  processingAcceptRideId: string | null;
 }
 
 export default function IncomingRideRequestsCard({
@@ -28,6 +29,7 @@ export default function IncomingRideRequestsCard({
   activeDriverRide,
   handleAcceptRide,
   formatRideTimestamp,
+  processingAcceptRideId,
 }: IncomingRideRequestsCardProps) {
   return (
     <Card className="md:col-span-1">
@@ -90,8 +92,8 @@ export default function IncomingRideRequestsCard({
                     <Button
                       size="sm"
                       onClick={() => handleAcceptRide(ride.id)}
-                      isLoading={isLoading} 
-                      disabled={!!activeDriverRide || isLoading} 
+                      isLoading={processingAcceptRideId === ride.id}
+                      disabled={!!activeDriverRide || isLoading || (processingAcceptRideId !== null && processingAcceptRideId !== ride.id)}
                     >
                       Accept Ride
                     </Button>

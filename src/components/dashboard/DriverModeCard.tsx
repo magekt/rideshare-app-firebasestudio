@@ -11,12 +11,14 @@ interface DriverModeCardProps {
   isDriverOnline: boolean;
   handleToggleOnlineStatus: (online: boolean) => void;
   isLoading: boolean;
+  isTogglingOnline: boolean;
 }
 
 export default function DriverModeCard({
   isDriverOnline,
   handleToggleOnlineStatus,
   isLoading,
+  isTogglingOnline,
 }: DriverModeCardProps) {
   return (
     <Card className="md:col-span-1">
@@ -31,7 +33,7 @@ export default function DriverModeCard({
           id="driver-online"
           checked={isDriverOnline}
           onCheckedChange={handleToggleOnlineStatus}
-          disabled={isLoading}
+          disabled={isLoading || isTogglingOnline}
         />
         <Label htmlFor="driver-online">
           {isDriverOnline ? "You are Online" : "You are Offline"}

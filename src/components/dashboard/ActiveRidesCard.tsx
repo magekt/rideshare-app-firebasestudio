@@ -27,10 +27,11 @@ interface RideRequest {
 
 interface ActiveRidesCardProps {
   activeRides: RideRequest[];
-  isLoading: boolean; // isLoadingData from parent
+  isLoading: boolean; 
   isDummyAdmin: boolean;
   handleCancelRide: (rideId: string) => void;
   formatRideTimestamp: (timestamp: Timestamp | Date | undefined) => string;
+  processingRideActionId: string | null;
 }
 
 export default function ActiveRidesCard({
@@ -39,6 +40,7 @@ export default function ActiveRidesCard({
   isDummyAdmin,
   handleCancelRide,
   formatRideTimestamp,
+  processingRideActionId,
 }: ActiveRidesCardProps) {
   return (
     <Card className="md:col-span-1">
@@ -95,7 +97,8 @@ export default function ActiveRidesCard({
                       variant="destructive"
                       size="sm"
                       onClick={() => handleCancelRide(ride.id)}
-                      isLoading={isLoading} 
+                      isLoading={processingRideActionId === ride.id}
+                      disabled={isLoading || (processingRideActionId !== null && processingRideActionId !== ride.id)}
                     >
                       Cancel Request
                     </Button>
