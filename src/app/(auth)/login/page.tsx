@@ -80,6 +80,9 @@ export default function LoginPage() {
 
     try {
       await signInWithEmailAndPassword(auth, data.email, data.password);
+      if (clientMounted) {
+        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clear dummy admin state on real login
+      }
       toast({
         title: 'Login Successful',
         description: "Welcome back!",

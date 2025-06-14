@@ -152,7 +152,7 @@ export default function DashboardPage() {
       
       setIsLoadingUser(false);
       setIsLoadingData(false); 
-      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); 
+      // localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Removed to make dummy admin persistent
       return; 
     }
 
@@ -497,7 +497,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { vehicleDetails: vehicleInput });
-      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
+      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null); // Update local userData
       toast({ title: "Vehicle Details Updated", description: "Your vehicle information has been saved." });
     } catch (error) {
       console.error("Error updating vehicle details:", error);
@@ -520,7 +520,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { paymentMethod: paymentMethodInput });
-      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
+      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null); // Update local userData
       toast({ title: "Payment Method Updated", description: "Your payment information has been saved." });
     } catch (error) {
       console.error("Error updating payment method:", error);
@@ -543,7 +543,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { payoutDetails: payoutSettingsInput });
-      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
+      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null); // Update local userData
       toast({ title: "Payout Settings Updated", description: "Your payout information has been saved." });
     } catch (error) {
       console.error("Error updating payout settings:", error);
@@ -735,5 +735,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

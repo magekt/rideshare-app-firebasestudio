@@ -18,6 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { isFirebaseConfigured, auth } from '@/lib/firebase'; 
 import type { User } from 'firebase/auth';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DUMMY_ADMIN_STORAGE_KEY } from '@/lib/dev-constants';
 
 export default function AuthLinks() {
   const pathname = usePathname();
@@ -44,6 +45,9 @@ export default function AuthLinks() {
   }, [clientMounted]);
 
   const handleLogout = async () => {
+    if (clientMounted) {
+      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clear dummy mode if active
+    }
     if (auth) {
       try {
         await auth.signOut();

@@ -19,6 +19,7 @@ import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { UserPlus } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DUMMY_ADMIN_STORAGE_KEY } from '@/lib/dev-constants';
 
 const signupSchema = z.object({
   fullName: z.string().min(2, { message: 'Full name must be at least 2 characters.' }),
@@ -72,6 +73,10 @@ export default function SignupPage() {
         role: data.role,
         createdAt: new Date().toISOString(),
       });
+
+      if (clientMounted) {
+        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clear dummy admin state on real signup
+      }
 
       toast({
         title: 'Signup Successful',
