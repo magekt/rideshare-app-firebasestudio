@@ -5,7 +5,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, updateDoc, addDoc, collection, query, where, onSnapshot, serverTimestamp, orderBy, Timestamp, Unsubscribe, DocumentData, writeBatch, limit, FieldValue } from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '@/lib/firebase';
+import { auth, db, isFirebaseConfigured, firebaseConfigValues } from '@/lib/firebase';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -609,6 +609,7 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['accepted', 'in_progress']),
+        orderBy('updatedAt', 'desc'), 
         limit(1) 
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
@@ -785,7 +786,7 @@ export default function DashboardPage() {
 
       await updateDoc(rideDocRef, updateData as DocumentData);
 
-      if (newStatus === 'completed' && userData) {
+      if (newStatus === 'completed' && userData && currentRideData.driverEarnings) {
         toast({ title: "Ride Completed!", description: `Your earnings of $${currentRideData.driverEarnings.toFixed(2)} will be processed to ${userData.payoutAccountDisplay || 'your account'}.` });
       } else if (newStatus === 'cancelled') {
         toast({ title: "Ride Cancelled", description: `The ride has been cancelled.` });
@@ -858,7 +859,7 @@ export default function DashboardPage() {
                 {ride.status === 'completed' && userType === 'driver' && ride.driverEarnings && (
                     <p className="font-semibold">Your Earnings: ${ride.driverEarnings.toFixed(2)}</p>
                 )}
-                {ride.status === 'completed' && userType === 'driver' && ride.appCommission && (
+                {ride.status === 'completed' && userType === 'driver' && ride.appCommission && ride.fare && (
                      <p className="text-xs text-muted-foreground">Includes App Commission: ${ride.appCommission.toFixed(2)} (from total fare ${ride.fare.toFixed(2)})</p>
                 )}
             </CardContent>
@@ -973,19 +974,27 @@ export default function DashboardPage() {
 
           {userData && !userData.userType && (
              <div className="p-6 text-center">
-                <CardTitle className="flex items-center justify-center text-destructive">
-                  <AlertTriangle className="mr-2 h-6 w-6" /> Role Not Identified
-                </CardTitle>
-                <p className="text-muted-foreground mt-2">
-                  Your user role (Rider or Driver) could not be determined from your profile.
-                  This might be due to an incomplete profile or an issue during signup.
-                </p>
-                <p className="text-muted-foreground mt-1">
-                  Please try signing out and signing up again, or contact support if the issue persists.
-                </p>
-                <Button onClick={() => auth && auth.signOut().then(() => router.push('/login'))} variant="outline" className="mt-4">
-                  Sign Out
-                </Button>
+                <Card className="p-4 border-destructive">
+                    <CardHeader>
+                        <CardTitle className="flex items-center justify-center text-destructive">
+                            <AlertTriangle className="mr-2 h-6 w-6" /> Role Not Identified
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-muted-foreground mt-2">
+                        Your user role (Rider or Driver) could not be determined from your profile.
+                        This might be due to an incomplete profile or an issue during signup.
+                        </p>
+                        <p className="text-muted-foreground mt-1">
+                        Please try signing out and signing up again, or contact support if the issue persists.
+                        </p>
+                    </CardContent>
+                    <CardFooter>
+                        <Button onClick={() => auth && auth.signOut().then(() => router.push('/login'))} variant="outline" className="mt-4 w-full">
+                        Sign Out
+                        </Button>
+                    </CardFooter>
+                </Card>
              </div>
           )}
         </CardContent>
