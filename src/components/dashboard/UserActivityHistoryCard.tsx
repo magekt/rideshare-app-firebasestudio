@@ -43,6 +43,72 @@ export default function UserActivityHistoryCard({
   emptyStateText,
   userRoleForContext,
 }: UserActivityHistoryCardProps) {
+
+  const renderContent = () => {
+    if (isLoading && !isDummyAdmin) {
+      return (
+        <div className="space-y-2">
+          {[...Array(2)].map((_, i) => (
+            <Card key={`history-skel-${i}`}>
+              <CardContent className="pt-4">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <Skeleton className="h-5 w-40 mb-1" />
+                    <Skeleton className="h-4 w-60 mb-1" />
+                    <Skeleton className="h-3 w-48 mt-1" />
+                  </div>
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      );
+    }
+
+    if (historyItems.length === 0) {
+      return (
+        <div className="h-full flex items-center justify-center text-muted-foreground">
+          {emptyStateText}
+        </div>
+      );
+    }
+
+    return (
+      <ScrollArea className="h-[20rem] pr-3">
+        {historyItems.map(ride => (
+          <Card key={ride.id} className="mb-2">
+            <CardContent className="pt-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="font-semibold">To: {ride.destination}</p>
+                  <p className="text-sm text-muted-foreground">
+                    From: {ride.origin}
+                    {userRoleForContext === 'rider' && ride.driverName && ` - Driver: ${ride.driverName}`}
+                    {userRoleForContext === 'driver' && ` - Rider: ${ride.riderName}`}
+                    <br />
+                    {userRoleForContext === 'rider' ? `Est. Price: $${ride.price ?? 'N/A'}` : `Est. Earnings: $${ride.price ?? 'N/A'}`}
+                    <br />
+                    Date: {formatRideTimestamp(ride.createdAt)}
+                  </p>
+                </div>
+                <span
+                  className={`px-2 py-1 text-xs rounded-full ${
+                    ride.status === 'completed' ? 'bg-green-100 text-green-700'
+                      : ride.status === 'cancelled' ? 'bg-red-100 text-red-700'
+                      : 'bg-yellow-100 text-yellow-700'
+                  }`}
+                >
+                  {ride.status.replace('_', ' ')}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </ScrollArea>
+    );
+  };
+
   return (
     <Card className="md:col-span-2">
       <CardHeader>
@@ -52,66 +118,7 @@ export default function UserActivityHistoryCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="min-h-[10rem]">
-        {(isLoading && !isDummyAdmin) ? (
-          <div className="space-y-2">
-            {[...Array(2)].map((_, i) => (
-              <Card key={`history-skel-${i}`}>
-                <CardContent className="pt-4">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <Skeleton className="h-5 w-40 mb-1" />
-                      <Skeleton className="h-4 w-60 mb-1" />
-                      <Skeleton className="h-3 w-48 mt-1" />
-                    </div>
-                    <Skeleton className="h-5 w-20 rounded-full" />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : (!isLoading && historyItems.length === 0) ? (
-          <div className="h-full flex items-center justify-center text-muted-foreground">
-            {emptyStateText}
-          </div>
-        ) : (
-          historyItems.length > 0 ? (
-            <ScrollArea className="h-[20rem] pr-3">
-              {historyItems.map(ride => (
-                <Card key={ride.id} className="mb-2">
-                  <CardContent className="pt-4">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <p className="font-semibold">To: {ride.destination}</p>
-                        <p className="text-sm text-muted-foreground">
-                          From: {ride.origin}
-                          {userRoleForContext === 'rider' && ride.driverName && ` - Driver: ${ride.driverName}`}
-                          {userRoleForContext === 'driver' && ` - Rider: ${ride.riderName}`}
-                          <br />
-                          {userRoleForContext === 'rider' ? `Est. Price: $${ride.price ?? 'N/A'}` : `Est. Earnings: $${ride.price ?? 'N/A'}`}
-                          <br />
-                          Date: {formatRideTimestamp(ride.createdAt)}
-                        </p>
-                      </div>
-                      <span
-                        className={`px-2 py-1 text-xs rounded-full ${
-                          ride.status === 'completed' ? 'bg-green-100 text-green-700'
-                            : ride.status === 'cancelled' ? 'bg-red-100 text-red-700'
-                            : 'bg-yellow-100 text-yellow-700' 
-                        }`}
-                      >
-                        {ride.status.replace('_', ' ')}
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </ScrollArea>
-          ) : (
-             <div className="h-full flex items-center justify-center text-muted-foreground">
-                {emptyStateText}
-             </div>
-          )
-        )}
+        {renderContent()}
       </CardContent>
     </Card>
   );

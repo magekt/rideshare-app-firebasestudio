@@ -6,7 +6,7 @@ import type { Timestamp } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ListOrdered, Info } from 'lucide-react'; 
+import { ListOrdered, Info } from 'lucide-react';
 import type { RideRequest } from '@/app/(app)/dashboard/page';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -31,6 +31,85 @@ export default function IncomingRideRequestsCard({
   formatRideTimestamp,
   processingAcceptRideId,
 }: IncomingRideRequestsCardProps) {
+  
+  const renderContent = () => {
+    if (isLoading && isDriverOnline && !isDummyAdmin) {
+      return (
+        <div className="space-y-3">
+          {[...Array(1)].map((_, i) => (
+            <Card key={`incoming-skel-${i}`}>
+              <CardHeader>
+                <Skeleton className="h-5 w-3/4 mb-1" />
+                <Skeleton className="h-4 w-full mt-1 mb-1" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-4 w-1/2 mb-1" />
+                <Skeleton className="h-3 w-5/6 mt-1" />
+              </CardContent>
+              <CardFooter>
+                <Skeleton className="h-8 w-24" />
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      );
+    }
+
+    if (!isDriverOnline) {
+      return (
+        <div className="h-full flex items-center justify-center text-muted-foreground">
+          Go online to see requests.
+        </div>
+      );
+    }
+
+    if (incomingRideRequests.length > 0) {
+      return (
+        <ScrollArea className="h-[20rem] pr-3">
+          {incomingRideRequests.map(ride => (
+            <Card key={ride.id} className="mb-4">
+              <CardHeader>
+                <CardTitle className="text-base">New Request!</CardTitle>
+                <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm">
+                  Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price ?? 'N/A'} <br />
+                  Requested: {formatRideTimestamp(ride.createdAt)}
+                </p>
+              </CardContent>
+              <CardFooter>
+                <Button
+                  size="sm"
+                  onClick={() => handleAcceptRide(ride.id)}
+                  isLoading={processingAcceptRideId === ride.id}
+                  disabled={!!activeDriverRide || isLoading || (processingAcceptRideId !== null && processingAcceptRideId !== ride.id)}
+                >
+                  Accept Ride
+                </Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </ScrollArea>
+      );
+    }
+
+    // Driver is online, not loading, and no incoming requests
+    if (activeDriverRide) {
+      return (
+        <div className="h-full flex items-center justify-center text-muted-foreground pt-4">
+          (No other pending requests)
+        </div>
+      );
+    } else {
+      return (
+        <div className="h-full flex items-center justify-center text-muted-foreground">
+          No pending requests.
+        </div>
+      );
+    }
+  };
+
   return (
     <Card className="md:col-span-1">
       <CardHeader>
@@ -46,69 +125,7 @@ export default function IncomingRideRequestsCard({
             <p>You currently have an active ride. Please complete or cancel it before accepting new requests.</p>
           </div>
         )}
-
-        {(isLoading && isDriverOnline && !isDummyAdmin) ? (
-          <div className="space-y-3">
-            {[...Array(1)].map((_, i) => (
-              <Card key={`incoming-skel-${i}`}>
-                <CardHeader>
-                  <Skeleton className="h-5 w-3/4 mb-1" />
-                  <Skeleton className="h-4 w-full mt-1 mb-1" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-4 w-1/2 mb-1" />
-                  <Skeleton className="h-3 w-5/6 mt-1" />
-                </CardContent>
-                <CardFooter>
-                  <Skeleton className="h-8 w-24" />
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-        ) : !isLoading && !isDriverOnline ? (
-          <div className="h-full flex items-center justify-center text-muted-foreground">
-            Go online to see requests.
-          </div>
-        ) : !isLoading && isDriverOnline && incomingRideRequests.length === 0 && !activeDriverRide ? (
-          <div className="h-full flex items-center justify-center text-muted-foreground">
-            No pending requests.
-          </div>
-        ) : (
-           isDriverOnline && incomingRideRequests.length > 0 ? (
-            <ScrollArea className="h-[20rem] pr-3">
-              {incomingRideRequests.map(ride => (
-                <Card key={ride.id} className="mb-4">
-                  <CardHeader>
-                    <CardTitle className="text-base">New Request!</CardTitle>
-                    <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm">
-                      Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price ?? 'N/A'} <br />
-                      Requested: {formatRideTimestamp(ride.createdAt)}
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button
-                      size="sm"
-                      onClick={() => handleAcceptRide(ride.id)}
-                      isLoading={processingAcceptRideId === ride.id}
-                      disabled={!!activeDriverRide || isLoading || (processingAcceptRideId !== null && processingAcceptRideId !== ride.id)}
-                    >
-                      Accept Ride
-                    </Button>
-                  </CardFooter>
-                </Card>
-              ))}
-            </ScrollArea>
-          ) : ( 
-            isDriverOnline && incomingRideRequests.length === 0 && activeDriverRide ? (
-              <div className="h-full flex items-center justify-center text-muted-foreground pt-4">
-                 (No other pending requests)
-              </div>
-            ) : null
-          )
-        )}
+        {renderContent()}
       </CardContent>
     </Card>
   );
