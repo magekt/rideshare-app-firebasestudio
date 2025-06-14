@@ -73,6 +73,22 @@ RideShare App is a modern, responsive ridesharing application built with Next.js
     ```
     The application will be available at `http://localhost:3000` (or your configured port).
 
+### Development Helper: Dummy Admin Mode
+
+For easier UI development and testing, especially when full Firebase backend setup might be pending or for quick checks, the application includes a "Dummy Admin" mode. This mode simulates a logged-in rider or driver without actual Firebase authentication.
+
+*   **Activation**: On the Login page, use the following credentials (defined in `src/lib/dev-constants.ts`):
+    *   Rider:
+        *   Email: `admin-rider@example.com`
+        *   Password: `adminpassword`
+    *   Driver:
+        *   Email: `admin-driver@example.com`
+        *   Password: `adminpassword`
+*   **Persistence**: Once logged in as a dummy admin, this state is stored in `localStorage` (using the key `simulatedDummyAdminRole`) and will persist across page navigations and refreshes.
+*   **Clearing**: The dummy admin state is automatically cleared when you perform a real Firebase login, sign up, or explicitly log out.
+*   **Purpose**: This mode allows developers to interact with the dashboard and its features as either a rider or driver, populate it with sample data, and test UI flows without needing to create actual Firebase users or have a live Firestore connection for these test users.
+*   **Note**: This feature is strictly for development and testing. It bypasses all real authentication and should not be present or relied upon in a production environment.
+
 ## Project Structure
 
 *   `src/app/`: Main application routes (App Router).
@@ -83,7 +99,7 @@ RideShare App is a modern, responsive ridesharing application built with Next.js
 *   `src/components/`: Reusable React components.
     *   `src/components/ui/`: ShadCN UI components.
     *   `src/components/dashboard/`: Dashboard-specific cards and components.
-*   `src/lib/`: Utility functions, Firebase setup (`firebase.ts`).
+*   `src/lib/`: Utility functions, Firebase setup (`firebase.ts`), development constants (`dev-constants.ts`).
 *   `src/hooks/`: Custom React hooks (e.g., `useToast.ts`, `use-mobile.tsx`).
 *   `src/ai/`: Directory for potential future AI-related features (currently contains placeholder flows).
 *   `public/`: Static assets.
@@ -133,3 +149,4 @@ Please make sure to update tests as appropriate.
 ## License
 
 [MIT](LICENSE.md) (Assuming MIT, add a LICENSE.md file if needed)
+
