@@ -283,7 +283,6 @@ export default function DashboardPage() {
         setDriverHistoryInitiallyLoaded(true);
       }, (error) => { console.error("Error fetching driver history:", error); toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"}); setDriverHistoryInitiallyLoaded(true); }));
     }
-    // Removed synchronous setIsLoadingData(false) from here
     return () => unsubscribers.forEach(unsub => unsub());
   }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]);
 
@@ -306,7 +305,6 @@ export default function DashboardPage() {
             }
         } else { // Driver is offline
             if (coreDriverDataLoaded) {
-                 // Incoming requests are not applicable or already marked loaded
                 setIsLoadingData(false);
             }
         }
@@ -351,8 +349,7 @@ export default function DashboardPage() {
       toast({ title: "Missing Information", description: "Please fill in origin and destination.", variant: "destructive" });
       return;
     }
-    // setIsLoadingData(true); // Consider if this is needed here, or rely on onSnapshot for UI updates
-    
+        
     let estimatedPrice;
     switch (rideType) {
       case 'xl':
@@ -385,8 +382,6 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error requesting ride: ", error);
       toast({ title: "Request Failed", description: "Could not request ride. Please try again.", variant: "destructive" });
-    } finally {
-      // setIsLoadingData(false);
     }
   };
 
@@ -406,7 +401,6 @@ export default function DashboardPage() {
       return;
     }
     if (!db || !firebaseUser) return;
-    // setIsLoadingData(true); // isDriverOnline change will trigger data re-fetch and manage isLoadingData
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { isOnline: online });
@@ -415,8 +409,6 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error updating status: ", error);
       toast({ title: "Status Update Failed", variant: "destructive" });
-    } finally {
-      // setIsLoadingData(false);
     }
   };
 
@@ -435,7 +427,6 @@ export default function DashboardPage() {
         return;
      }
      if (!db || !firebaseUser || !userData) return;
-     // setIsLoadingData(true); // UI updates will be handled by onSnapshot
      const rideDocRef = doc(db, 'rides', rideId);
      try {
        await updateDoc(rideDocRef, { 
@@ -448,8 +439,6 @@ export default function DashboardPage() {
      } catch (error) {
        console.error("Error accepting ride: ", error);
        toast({ title: "Accept Failed", variant: "destructive" });
-     } finally {
-      // setIsLoadingData(false);
      }
   };
 
@@ -483,7 +472,6 @@ export default function DashboardPage() {
         return;
     }
     if (!db) return;
-    // setIsLoadingData(true);
     const rideDocRef = doc(db, 'rides', rideId);
     try {
       await updateDoc(rideDocRef, { status: newStatus, updatedAt: serverTimestamp() });
@@ -491,8 +479,6 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error updating ride status: ", error);
       toast({ title: "Update Failed", variant: "destructive" });
-    } finally {
-      // setIsLoadingData(false);
     }
   };
   
@@ -508,19 +494,14 @@ export default function DashboardPage() {
       return;
     }
 
-    // setIsLoadingData(true); // Let onSnapshot handle UI updates; userData change will trigger re-fetch logic if needed.
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { vehicleDetails: vehicleInput });
-      // setUserData directly might be risky if onSnapshot is also updating it.
-      // Let onSnapshot be the source of truth for userData after a Firestore update.
-      // For immediate UI feedback before snapshot, can update local state if desired, but careful.
+      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
       toast({ title: "Vehicle Details Updated", description: "Your vehicle information has been saved." });
     } catch (error) {
       console.error("Error updating vehicle details:", error);
       toast({ title: "Update Failed", description: "Could not update vehicle details. Please try again.", variant: "destructive" });
-    } finally {
-      // setIsLoadingData(false);
     }
   };
 
@@ -536,16 +517,14 @@ export default function DashboardPage() {
       return;
     }
     
-    // setIsLoadingData(true);
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { paymentMethod: paymentMethodInput });
+      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
       toast({ title: "Payment Method Updated", description: "Your payment information has been saved." });
     } catch (error) {
       console.error("Error updating payment method:", error);
       toast({ title: "Update Failed", description: "Could not update payment method. Please try again.", variant: "destructive" });
-    } finally {
-      // setIsLoadingData(false);
     }
   };
 
@@ -561,16 +540,14 @@ export default function DashboardPage() {
       return;
     }
     
-    // setIsLoadingData(true);
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { payoutDetails: payoutSettingsInput });
+      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
       toast({ title: "Payout Settings Updated", description: "Your payout information has been saved." });
     } catch (error) {
       console.error("Error updating payout settings:", error);
       toast({ title: "Update Failed", description: "Could not update payout settings. Please try again.", variant: "destructive" });
-    } finally {
-      // setIsLoadingData(false);
     }
   };
 
@@ -610,21 +587,15 @@ export default function DashboardPage() {
     );
   }
 
-  if (!userData && !firebaseUser) { // If no user is logged in (and not dummy admin path)
-     if (isFirebaseConfigured && clientMounted) { // Should have been redirected by auth useEffect
-        // This case might indicate a race condition or an unhandled auth state.
-        // For safety, render skeletons or a generic message.
-        // console.log("Dashboard: No user data and no Firebase user, rendering skeletons.");
-     }
+  if (!userData && !firebaseUser) {
+     if (isFirebaseConfigured && clientMounted) {}
      return renderPageSkeletons(); 
   }
   
-  if (!userData && firebaseUser) { // Firebase user exists, but userData (from Firestore) is still loading or missing
+  if (!userData && firebaseUser) { 
     return renderPageSkeletons();
   }
   
-  // If userData is null but it's not the dummy admin path, render skeletons
-  // This handles the case where firebaseUser is present, but userData fetch from Firestore is pending or failed
   if (!userData && userData?.uid !== 'dummy-admin-id') {
     return renderPageSkeletons();
   }
@@ -640,7 +611,7 @@ export default function DashboardPage() {
         rideType={rideType}
         setRideType={setRideType}
         handleRequestRide={handleRequestRide}
-        isLoading={isLoadingData && activeRiderRides.length === 0} // Example of more granular loading for button
+        isLoading={isLoadingData && activeRiderRides.length === 0}
       />
 
       <ActiveRidesCard
@@ -666,7 +637,7 @@ export default function DashboardPage() {
         setPaymentMethodInput={setPaymentMethodInput}
         handleUpdatePaymentMethod={handleUpdatePaymentMethod}
         currentPaymentMethod={userData?.paymentMethod}
-        isLoading={isLoadingData} // General loading for the card's interactivity
+        isLoading={isLoadingData} 
         isDummyAdmin={userData.uid === 'dummy-admin-id'}
       />
     </div>
@@ -677,7 +648,7 @@ export default function DashboardPage() {
       <DriverModeCard
         isDriverOnline={isDriverOnline}
         handleToggleOnlineStatus={handleToggleOnlineStatus}
-        isLoading={isLoadingData} // Switch disabled during general loading
+        isLoading={isLoadingData} 
       />
 
       <IncomingRideRequestsCard
