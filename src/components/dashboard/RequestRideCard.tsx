@@ -17,7 +17,8 @@ interface RequestRideCardProps {
   rideType: string;
   setRideType: (value: string) => void;
   handleRequestRide: () => void;
-  isLoading: boolean;
+  formDisabled: boolean;
+  isSubmittingRequest: boolean;
 }
 
 export default function RequestRideCard({
@@ -28,7 +29,8 @@ export default function RequestRideCard({
   rideType,
   setRideType,
   handleRequestRide,
-  isLoading,
+  formDisabled,
+  isSubmittingRequest,
 }: RequestRideCardProps) {
   return (
     <Card className="md:col-span-1">
@@ -41,15 +43,27 @@ export default function RequestRideCard({
       <CardContent className="space-y-4">
         <div>
           <Label htmlFor="origin">Origin</Label>
-          <Input id="origin" placeholder="Enter pickup location" value={origin} onChange={(e) => setOrigin(e.target.value)} />
+          <Input 
+            id="origin" 
+            placeholder="Enter pickup location" 
+            value={origin} 
+            onChange={(e) => setOrigin(e.target.value)} 
+            disabled={formDisabled} 
+          />
         </div>
         <div>
           <Label htmlFor="destination">Destination</Label>
-          <Input id="destination" placeholder="Enter drop-off location" value={destination} onChange={(e) => setDestination(e.target.value)} />
+          <Input 
+            id="destination" 
+            placeholder="Enter drop-off location" 
+            value={destination} 
+            onChange={(e) => setDestination(e.target.value)} 
+            disabled={formDisabled} 
+          />
         </div>
         <div>
           <Label htmlFor="rideType">Ride Type</Label>
-          <Select value={rideType} onValueChange={setRideType}>
+          <Select value={rideType} onValueChange={setRideType} disabled={formDisabled}>
             <SelectTrigger id="rideType">
               <SelectValue placeholder="Select ride type" />
             </SelectTrigger>
@@ -62,7 +76,7 @@ export default function RequestRideCard({
         </div>
       </CardContent>
       <CardFooter>
-        <Button onClick={handleRequestRide} className="w-full" isLoading={isLoading}>
+        <Button onClick={handleRequestRide} className="w-full" isLoading={isSubmittingRequest} disabled={formDisabled}>
           Request Ride
         </Button>
       </CardFooter>

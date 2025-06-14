@@ -68,6 +68,7 @@ export default function DashboardPage() {
   const [origin, setOrigin] = React.useState('');
   const [destination, setDestination] = React.useState('');
   const [rideType, setRideType] = React.useState('standard');
+  const [isRequestingRide, setIsRequestingRide] = React.useState(false);
   const [activeRiderRides, setActiveRiderRides] = React.useState<RideRequest[]>([]);
   const [riderRideHistory, setRiderRideHistory] = React.useState<RideRequest[]>([]);
   const [paymentMethodInput, setPaymentMethodInput] = React.useState('');
@@ -320,50 +321,51 @@ export default function DashboardPage() {
 
 
   const handleRequestRide = async () => {
-    if (userData?.uid === 'dummy-admin-id') {
-      toast({ title: "Dummy Admin Action", description: "Ride request simulated (no actual Firebase call).", variant: "default" });
+    setIsRequestingRide(true);
+    try {
+      if (userData?.uid === 'dummy-admin-id') {
+        toast({ title: "Dummy Admin Action", description: "Ride request simulated (no actual Firebase call).", variant: "default" });
+        let estimatedPrice;
+        switch (rideType) {
+          case 'xl': estimatedPrice = Math.floor(Math.random() * 20) + 20; break;
+          case 'premium': estimatedPrice = Math.floor(Math.random() * 30) + 30; break;
+          default: estimatedPrice = Math.floor(Math.random() * 15) + 10; break;
+        }
+        const newRide: RideRequest = {
+          id: `dummy-ride-${Date.now()}`,
+          riderId: 'dummy-admin-id',
+          riderName: userData.displayName,
+          origin,
+          destination,
+          rideType,
+          status: 'pending',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          price: estimatedPrice,
+        };
+        setActiveRiderRides(prev => [newRide, ...prev]);
+        setOrigin(''); setDestination('');
+        return;
+      }
+      if (!db || !firebaseUser || !userData || !origin || !destination) {
+        toast({ title: "Missing Information", description: "Please fill in origin and destination.", variant: "destructive" });
+        return;
+      }
+          
       let estimatedPrice;
       switch (rideType) {
-        case 'xl': estimatedPrice = Math.floor(Math.random() * 20) + 20; break;
-        case 'premium': estimatedPrice = Math.floor(Math.random() * 30) + 30; break;
-        default: estimatedPrice = Math.floor(Math.random() * 15) + 10; break;
+        case 'xl':
+          estimatedPrice = Math.floor(Math.random() * 20) + 20; 
+          break;
+        case 'premium':
+          estimatedPrice = Math.floor(Math.random() * 30) + 30; 
+          break;
+        case 'standard':
+        default:
+          estimatedPrice = Math.floor(Math.random() * 15) + 10; 
+          break;
       }
-      const newRide: RideRequest = {
-        id: `dummy-ride-${Date.now()}`,
-        riderId: 'dummy-admin-id',
-        riderName: userData.displayName,
-        origin,
-        destination,
-        rideType,
-        status: 'pending',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        price: estimatedPrice,
-      };
-      setActiveRiderRides(prev => [newRide, ...prev]);
-      setOrigin(''); setDestination('');
-      return;
-    }
-    if (!db || !firebaseUser || !userData || !origin || !destination) {
-      toast({ title: "Missing Information", description: "Please fill in origin and destination.", variant: "destructive" });
-      return;
-    }
-        
-    let estimatedPrice;
-    switch (rideType) {
-      case 'xl':
-        estimatedPrice = Math.floor(Math.random() * 20) + 20; 
-        break;
-      case 'premium':
-        estimatedPrice = Math.floor(Math.random() * 30) + 30; 
-        break;
-      case 'standard':
-      default:
-        estimatedPrice = Math.floor(Math.random() * 15) + 10; 
-        break;
-    }
 
-    try {
       await addDoc(collection(db, 'rides'), {
         riderId: firebaseUser.uid,
         riderName: userData.displayName,
@@ -381,6 +383,8 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error requesting ride: ", error);
       toast({ title: "Request Failed", description: "Could not request ride. Please try again.", variant: "destructive" });
+    } finally {
+      setIsRequestingRide(false);
     }
   };
 
@@ -586,10 +590,6 @@ export default function DashboardPage() {
     );
   }
 
-  // If not in dummy admin mode (which would have userData set and returned earlier),
-  // and userData is not yet available, render skeletons.
-  // This covers the case where auth is resolved (isLoadingUser is false),
-  // but the Firestore user document is still being fetched.
   if (!userData) {
      return renderPageSkeletons(); 
   }
@@ -605,7 +605,8 @@ export default function DashboardPage() {
         rideType={rideType}
         setRideType={setRideType}
         handleRequestRide={handleRequestRide}
-        isLoading={isLoadingData && activeRiderRides.length === 0}
+        formDisabled={isLoadingData}
+        isSubmittingRequest={isRequestingRide}
       />
 
       <ActiveRidesCard
