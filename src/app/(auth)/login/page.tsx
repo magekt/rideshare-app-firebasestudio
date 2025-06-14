@@ -71,7 +71,7 @@ export default function LoginPage() {
     if (!clientMounted || !isFirebaseConfigured || !auth) {
       toast({
         title: 'Configuration Error',
-        description: 'Firebase is not configured or client not ready. Cannot process login.',
+        description: 'Firebase is not configured. Please check your environment variables or project linking. Cannot process login.',
         variant: 'destructive',
       });
       setIsLoading(false);
