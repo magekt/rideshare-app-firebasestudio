@@ -37,7 +37,7 @@ export default function HomePage() {
           </p>
           <div className="flex flex-col items-center justify-center gap-4">
             <Button asChild size="lg" className="w-full sm:w-auto bg-accent text-accent-foreground hover:bg-accent/90 transition-all duration-300 ease-in-out transform hover:scale-105">
-              <Link href="/session"> {/* This will eventually lead to the session page */}
+              <Link href="/session">
                 <PlayCircle className="mr-2 h-5 w-5" /> Start Session
               </Link>
             </Button>

@@ -29,7 +29,7 @@ export default function SessionPage() {
     try {
       const result = await getYogaSutraWisdom({ query: query.trim() });
       setAiResponse(result.wisdom);
-      setQuery(''); // Clear input after successful submission
+      setQuery(''); 
     } catch (err) {
       console.error("Error fetching wisdom:", err);
       let errorMessage = "An error occurred while consulting the Guru. Please try again.";
@@ -78,7 +78,7 @@ export default function SessionPage() {
                 alt="Digital persona visualization placeholder"
                 width={600}
                 height={338}
-                className="rounded-md object-cover"
+                className="rounded-md object-cover animate-subtle-pulse"
                 data-ai-hint="matrix code meditation"
                 priority
               />
@@ -136,4 +136,3 @@ export default function SessionPage() {
     </div>
   );
 }
-
