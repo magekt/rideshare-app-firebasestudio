@@ -20,6 +20,7 @@ import PaymentMethodCard from '@/components/dashboard/PaymentMethodCard';
 import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
 import UserActivityHistoryCard from '@/components/dashboard/UserActivityHistoryCard';
 import IncomingRideRequestsCard from '@/components/dashboard/IncomingRideRequestsCard';
+import PayoutSettingsCard from '@/components/dashboard/PayoutSettingsCard';
 
 
 interface UserData {
@@ -30,6 +31,7 @@ interface UserData {
   isOnline?: boolean;
   vehicleDetails?: string;
   paymentMethod?: string;
+  payoutDetails?: string; // Added for driver payout info
 }
 
 export interface RideRequest {
@@ -76,6 +78,7 @@ export default function DashboardPage() {
   const [activeDriverRide, setActiveDriverRide] = React.useState<RideRequest | null>(null);
   const [driverTripHistory, setDriverTripHistory] = React.useState<RideRequest[]>([]);
   const [vehicleInput, setVehicleInput] = React.useState('');
+  const [payoutSettingsInput, setPayoutSettingsInput] = React.useState('');
 
 
   React.useEffect(() => {
@@ -98,10 +101,12 @@ export default function DashboardPage() {
         isOnline: role === 'driver' ? false : undefined, 
         vehicleDetails: role === 'driver' ? 'Dummy Vehicle - Sedan 2023' : undefined,
         paymentMethod: role === 'rider' ? 'Visa **** 1234' : undefined,
+        payoutDetails: role === 'driver' ? 'Bank: Dummy Bank, Acct: ****0000' : undefined,
       };
       setUserData(mockUserData);
-      if (role === 'driver' && mockUserData.vehicleDetails) {
-        setVehicleInput(mockUserData.vehicleDetails);
+      if (role === 'driver') {
+        if (mockUserData.vehicleDetails) setVehicleInput(mockUserData.vehicleDetails);
+        if (mockUserData.payoutDetails) setPayoutSettingsInput(mockUserData.payoutDetails);
       }
       if (role === 'rider' && mockUserData.paymentMethod) {
         setPaymentMethodInput(mockUserData.paymentMethod);
@@ -164,13 +169,10 @@ export default function DashboardPage() {
             setUserData(fetchedUserData);
             if (fetchedUserData.role === 'driver') {
               setIsDriverOnline(fetchedUserData.isOnline || false);
-              if (fetchedUserData.vehicleDetails) {
-                setVehicleInput(fetchedUserData.vehicleDetails);
-              }
+              if (fetchedUserData.vehicleDetails) setVehicleInput(fetchedUserData.vehicleDetails);
+              if (fetchedUserData.payoutDetails) setPayoutSettingsInput(fetchedUserData.payoutDetails);
             } else if (fetchedUserData.role === 'rider') {
-              if (fetchedUserData.paymentMethod) {
-                setPaymentMethodInput(fetchedUserData.paymentMethod);
-              }
+              if (fetchedUserData.paymentMethod) setPaymentMethodInput(fetchedUserData.paymentMethod);
             }
           } else {
             toast({ title: "Error", description: "User data not found.", variant: "destructive" });
@@ -186,21 +188,16 @@ export default function DashboardPage() {
   }, [clientMounted, router, toast]);
 
   React.useEffect(() => {
-    if (!clientMounted) {
-        return; 
-    }
-
+    if (!clientMounted) return;
     if (userData?.uid === 'dummy-admin-id') {
-        if (isLoadingData) setIsLoadingData(false); 
-        return;
+      if (isLoadingData) setIsLoadingData(false); 
+      return;
     }
-
     if (!db || !auth || !firebaseUser || !userData) {
-        if (isLoadingData) setIsLoadingData(false);
-        if ((!db || !auth) && firebaseUser && userData) { 
-             console.warn("Dashboard: Firebase db or auth not available for real user data fetching.");
-        }
-        return;
+      if ((!db || !auth) && firebaseUser && userData) { 
+        console.warn("Dashboard: Firebase db or auth not available for real user data fetching.");
+      }
+      return;
     }
     
     setIsLoadingData(true);
@@ -494,6 +491,32 @@ export default function DashboardPage() {
     }
   };
 
+  const handleUpdatePayoutSettings = async () => {
+    if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
+      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
+      toast({ title: "Dummy Admin Action", description: "Payout settings updated locally (simulated).", variant: "default" });
+      return;
+    }
+
+    if (!db || !firebaseUser || userData?.role !== 'driver') {
+      toast({ title: "Error", description: "Cannot update payout settings. User, database not available, or invalid role.", variant: "destructive" });
+      return;
+    }
+    
+    setIsLoadingData(true);
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    try {
+      await updateDoc(userDocRef, { payoutDetails: payoutSettingsInput });
+      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
+      toast({ title: "Payout Settings Updated", description: "Your payout information has been saved." });
+    } catch (error) {
+      console.error("Error updating payout settings:", error);
+      toast({ title: "Update Failed", description: "Could not update payout settings. Please try again.", variant: "destructive" });
+    } finally {
+      setIsLoadingData(false);
+    }
+  };
+
 
   const renderPageSkeletons = () => (
     <div className="container mx-auto p-4 md:p-8">
@@ -643,15 +666,14 @@ export default function DashboardPage() {
         userRoleForContext="driver"
       />
 
-      <Card className="md:col-span-2">
-        <CardHeader>
-          <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-muted-foreground">No payout settings on file currently.</p>
-          <p className="text-sm text-muted-foreground">Payout settings management is coming soon.</p>
-        </CardContent>
-      </Card>
+      <PayoutSettingsCard
+        payoutSettingsInput={payoutSettingsInput}
+        setPayoutSettingsInput={setPayoutSettingsInput}
+        handleUpdatePayoutSettings={handleUpdatePayoutSettings}
+        currentPayoutDetails={userData?.payoutDetails}
+        isLoading={isLoadingData}
+        isDummyAdmin={userData.uid === 'dummy-admin-id'}
+      />
     </div>
   );
 
@@ -669,4 +691,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
