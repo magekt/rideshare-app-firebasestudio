@@ -727,7 +727,7 @@ export default function DashboardPage() {
           setPaymentMethodInput={setPaymentMethodInput}
           handleUpdatePaymentMethod={handleUpdatePaymentMethod}
           currentPaymentMethod={userData?.paymentMethod}
-          isLoading={isLoadingData}
+          isLoading={isLoadingUser}
           isSubmittingUpdate={isUpdatingPaymentMethod}
           isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
@@ -808,7 +808,7 @@ export default function DashboardPage() {
           setVehicleInput={setVehicleInput}
           handleUpdateVehicleDetails={handleUpdateVehicleDetails}
           currentVehicleDetails={userData?.vehicleDetails}
-          isLoading={isLoadingData}
+          isLoading={isLoadingUser}
           isSubmittingUpdate={isUpdatingVehicleDetails}
           isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
@@ -828,7 +828,7 @@ export default function DashboardPage() {
           setPayoutSettingsInput={setPayoutSettingsInput}
           handleUpdatePayoutSettings={handleUpdatePayoutSettings}
           currentPayoutDetails={userData?.payoutDetails}
-          isLoading={isLoadingData}
+          isLoading={isLoadingUser}
           isSubmittingUpdate={isUpdatingPayoutSettings}
           isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
