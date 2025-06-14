@@ -51,15 +51,17 @@ export default function SignupPage() {
   });
 
   const onSubmit: SubmitHandler<SignupFormValues> = async (data) => {
+    setIsLoading(true);
     if (!isFirebaseConfigured || !auth || !db) {
       toast({
         title: 'Configuration Error',
         description: 'Firebase is not configured. Cannot process signup.',
         variant: 'destructive',
       });
+      setIsLoading(false);
       return;
     }
-    setIsLoading(true);
+    
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
@@ -228,3 +230,4 @@ export default function SignupPage() {
     </div>
   );
 }
+
