@@ -145,7 +145,6 @@ const RiderView: React.FC<RiderViewProps> = ({
               <p className="text-sm text-destructive mt-1">{rideRequestForm.formState.errors.destinationAddress.message}</p>
             )}
           </div>
-          {/* Placeholder for map integration will go here eventually */}
           <Button type="submit" className="w-full" isLoading={isSubmittingRideRequest} disabled={isSubmittingRideRequest}>
             <Navigation className="mr-2 h-4 w-4" />
             Find a Ride
@@ -604,7 +603,7 @@ export default function DashboardPage() {
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
         where('status', 'in', ['accepted', 'in_progress']),
-        limit(1)
+        limit(1) // A driver can only have one active ride they are servicing
       );
       unsubscribe = onSnapshot(q, (snapshot) => {
         if (!snapshot.empty) {
@@ -668,7 +667,7 @@ export default function DashboardPage() {
 
 
   const handleToggleOnlineStatus = async (checked: boolean) => {
-    if (!isFirebaseConfigured || !db || !firebaseUser || userData?.userType !== 'driver') return;
+    if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'driver') return;
     setIsSubmittingOnlineStatus(true);
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
@@ -796,7 +795,7 @@ export default function DashboardPage() {
   };
 
   const handleCancelRideByRider = async (rideId: string) => {
-    if (!isFirebaseConfigured || !db ||!firebaseUser || userData?.userType !== 'rider') return;
+    if (!isFirebaseConfigured || !db ||!firebaseUser || !userData || userData.userType !== 'rider') return;
 
     const rideToCancel = activeRiderRides.find(ride => ride.id === rideId);
     if (!rideToCancel || (rideToCancel.status !== 'requested' && rideToCancel.status !== 'accepted')) {
@@ -918,7 +917,7 @@ export default function DashboardPage() {
     );
   }
 
-  const welcomeName = userData.firstName || userData.email || 'User';
+  const welcomeName = (userData && (userData.firstName || userData.email)) || 'User';
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -927,7 +926,7 @@ export default function DashboardPage() {
           <div className="flex items-center space-x-3">
             <UserCircle className="h-8 w-8 text-primary" />
             <CardTitle className="text-2xl md:text-3xl">
-              {userData.userType === 'rider' ? 'Rider Dashboard' : 'Driver Dashboard'}
+              {userData?.userType === 'rider' ? 'Rider Dashboard' : 'Driver Dashboard'}
             </CardTitle>
           </div>
           <CardDescription>
@@ -935,7 +934,7 @@ export default function DashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {userData.userType === 'rider' && (
+          {userData?.userType === 'rider' && (
             <RiderView
               userData={userData}
               rideRequestForm={rideRequestForm}
@@ -949,7 +948,7 @@ export default function DashboardPage() {
             />
           )}
 
-          {userData.userType === 'driver' && (
+          {userData?.userType === 'driver' && (
             <DriverView
               userData={userData}
               isDriverOnline={isDriverOnline}
@@ -966,7 +965,7 @@ export default function DashboardPage() {
             />
           )}
 
-          {!userData.userType && (
+          {userData && !userData.userType && (
              <div className="p-6 text-center">
                 <CardTitle className="flex items-center justify-center text-destructive">
                   <AlertTriangle className="mr-2 h-6 w-6" /> Role Not Identified
@@ -988,4 +987,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
