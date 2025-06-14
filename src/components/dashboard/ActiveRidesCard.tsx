@@ -49,7 +49,7 @@ export default function ActiveRidesCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="min-h-[10rem]">
-        {(isLoading && activeRides.length === 0 && !isDummyAdmin) ? (
+        {(isLoading && !isDummyAdmin) ? (
           <div className="space-y-3">
             {[...Array(1)].map((_, i) => (
               <Card key={`active-skel-${i}`}>
@@ -68,7 +68,7 @@ export default function ActiveRidesCard({
               </Card>
             ))}
           </div>
-        ) : !isLoading && activeRides.length === 0 ? (
+        ) : (!isLoading && activeRides.length === 0) ? (
           <div className="h-full flex items-center justify-center text-muted-foreground">
             No active rides.
           </div>

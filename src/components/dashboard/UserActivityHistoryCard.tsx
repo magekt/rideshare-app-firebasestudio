@@ -52,7 +52,7 @@ export default function UserActivityHistoryCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="min-h-[10rem]">
-        {(isLoading && historyItems.length === 0 && !isDummyAdmin) ? (
+        {(isLoading && !isDummyAdmin) ? (
           <div className="space-y-2">
             {[...Array(2)].map((_, i) => (
               <Card key={`history-skel-${i}`}>
@@ -69,7 +69,7 @@ export default function UserActivityHistoryCard({
               </Card>
             ))}
           </div>
-        ) : !isLoading && historyItems.length === 0 ? (
+        ) : (!isLoading && historyItems.length === 0) ? (
           <div className="h-full flex items-center justify-center text-muted-foreground">
             {emptyStateText}
           </div>

@@ -45,7 +45,7 @@ export default function IncomingRideRequestsCard({
           </div>
         )}
 
-        {(isLoading && isDriverOnline && incomingRideRequests.length === 0 && !isDummyAdmin) ? (
+        {(isLoading && isDriverOnline && !isDummyAdmin) ? (
           <div className="space-y-3">
             {[...Array(1)].map((_, i) => (
               <Card key={`incoming-skel-${i}`}>
@@ -68,7 +68,6 @@ export default function IncomingRideRequestsCard({
             Go online to see requests.
           </div>
         ) : !isLoading && isDriverOnline && incomingRideRequests.length === 0 && !activeDriverRide ? (
-          // Show "No pending requests" only if there isn't an active ride message already explaining the situation
           <div className="h-full flex items-center justify-center text-muted-foreground">
             No pending requests.
           </div>
@@ -101,9 +100,6 @@ export default function IncomingRideRequestsCard({
               ))}
             </ScrollArea>
           ) : ( 
-            // This case handles if driver is online, no incoming requests, but there *is* an active ride
-            // The message for active ride is already shown above. If there are no requests, it shows nothing more here.
-            // If no active ride and no requests, the "No pending requests" above handles it.
             isDriverOnline && incomingRideRequests.length === 0 && activeDriverRide ? (
               <div className="h-full flex items-center justify-center text-muted-foreground pt-4">
                  (No other pending requests)

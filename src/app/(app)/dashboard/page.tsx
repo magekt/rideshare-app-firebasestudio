@@ -10,7 +10,7 @@ import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy, Timestamp } from 'firebase/firestore';
-import { CheckCircle, XCircle, Clock, Banknote, Car } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Car } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
@@ -80,7 +80,6 @@ export default function DashboardPage() {
   const [vehicleInput, setVehicleInput] = React.useState('');
   const [payoutSettingsInput, setPayoutSettingsInput] = React.useState('');
 
-  // Flags for initial data load completion
   const [activeRidesInitiallyLoaded, setActiveRidesInitiallyLoaded] = React.useState(false);
   const [riderHistoryInitiallyLoaded, setRiderHistoryInitiallyLoaded] = React.useState(false);
   const [incomingRequestsInitiallyLoaded, setIncomingRequestsInitiallyLoaded] = React.useState(false);
@@ -195,7 +194,7 @@ export default function DashboardPage() {
       setIsLoadingUser(false);
     });
     return () => unsubscribeAuth();
-  }, [clientMounted, router, toast]);
+  }, [clientMounted, router]);
 
   React.useEffect(() => {
     if (!clientMounted) return;
@@ -211,7 +210,6 @@ export default function DashboardPage() {
     }
     
     setIsLoadingData(true);
-    // Reset loaded flags
     setActiveRidesInitiallyLoaded(false);
     setRiderHistoryInitiallyLoaded(false);
     setIncomingRequestsInitiallyLoaded(false);
@@ -255,7 +253,7 @@ export default function DashboardPage() {
         }, (error) => { console.error("Error fetching incoming requests:", error); toast({title: "Error", description: "Could not fetch incoming requests.", variant: "destructive"}); setIncomingRequestsInitiallyLoaded(true); }));
       } else {
         setIncomingRideRequests([]);
-        setIncomingRequestsInitiallyLoaded(true); // No requests to load if offline
+        setIncomingRequestsInitiallyLoaded(true);
       }
 
       const activeDriverRideQuery = query(
@@ -284,7 +282,7 @@ export default function DashboardPage() {
       }, (error) => { console.error("Error fetching driver history:", error); toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"}); setDriverHistoryInitiallyLoaded(true); }));
     }
     return () => unsubscribers.forEach(unsub => unsub());
-  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]);
+  }, [clientMounted, firebaseUser, userData, isDriverOnline]);
 
 
   React.useEffect(() => {
@@ -303,7 +301,7 @@ export default function DashboardPage() {
             if (coreDriverDataLoaded && incomingRequestsInitiallyLoaded) {
                 setIsLoadingData(false);
             }
-        } else { // Driver is offline
+        } else { 
             if (coreDriverDataLoaded) {
                 setIsLoadingData(false);
             }
