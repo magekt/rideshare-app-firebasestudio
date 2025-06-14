@@ -5,7 +5,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePathname } from 'next/navigation';
-import { UserCircle, LogOut, AlertTriangle, ShieldAlert } from 'lucide-react'; // Added ShieldAlert
+import { UserCircle, LogOut, AlertTriangle, ShieldAlert } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge'; // Added Badge
+import { Badge } from '@/components/ui/badge';
 import { isFirebaseConfigured, auth } from '@/lib/firebase';
 import type { User as FirebaseUserType } from 'firebase/auth';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -48,15 +48,18 @@ export default function AuthLinks() {
     setIsLoadingAuth(true);
     const dummyRole = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY) as 'rider' | 'driver' | null;
 
-    if (dummyRole) {
+    if (dummyRole && DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL) { // Check if constants are defined
       setSimulatedUser({
         displayName: `Dummy Admin (${dummyRole.charAt(0).toUpperCase() + dummyRole.slice(1)})`,
         email: dummyRole === 'rider' ? DUMMY_ADMIN_RIDER_EMAIL : DUMMY_ADMIN_DRIVER_EMAIL,
         photoURL: null,
       });
-      setFirebaseUser(null);
+      setFirebaseUser(null); // Ensure no real Firebase user is considered active
       setIsLoadingAuth(false);
     } else {
+      // If dummyRole exists in localStorage but constants are missing, this branch will be taken.
+      // simulatedUser will be set to null, and Firebase auth will be checked.
+      // This is desirable as the dummy admin feature is effectively misconfigured/off.
       setSimulatedUser(null);
       if (isFirebaseConfigured && auth) {
         const unsubscribe = auth.onAuthStateChanged((currentUser) => {
@@ -75,16 +78,13 @@ export default function AuthLinks() {
     if (clientMounted) {
       localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
     }
-    setSimulatedUser(null);
+    setSimulatedUser(null); // Explicitly clear simulated user state
 
     if (auth) {
       try {
         await auth.signOut();
-        // No explicit redirect here, auth state change should trigger dashboard/login push
       } catch (error) {
         console.error("Error signing out: ", error);
-        // Optionally, inform the user if sign-out fails, though it's rare.
-        // toast({ title: "Logout Failed", description: "Could not sign out. Please try again.", variant: "destructive" });
       }
     }
   };
@@ -162,7 +162,6 @@ export default function AuthLinks() {
     );
   }
 
-  // Hide login/signup on auth pages, show on other pages if not logged in
   if (pathname === '/login' || pathname === '/signup') {
     return null;
   }

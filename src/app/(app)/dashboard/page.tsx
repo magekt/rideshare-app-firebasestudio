@@ -21,12 +21,17 @@ import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
 import UserActivityHistoryCard from '@/components/dashboard/UserActivityHistoryCard';
 import IncomingRideRequestsCard from '@/components/dashboard/IncomingRideRequestsCard';
 import PayoutSettingsCard from '@/components/dashboard/PayoutSettingsCard';
-import { DUMMY_ADMIN_STORAGE_KEY, DUMMY_ADMIN_RIDER_EMAIL, DUMMY_ADMIN_DRIVER_EMAIL } from '@/lib/dev-constants';
+import { 
+  DUMMY_ADMIN_STORAGE_KEY, 
+  DUMMY_ADMIN_RIDER_EMAIL, 
+  DUMMY_ADMIN_DRIVER_EMAIL,
+  DUMMY_ADMIN_PASSWORD
+} from '@/lib/dev-constants';
 
 
 interface UserData {
   uid: string;
-  email: string;
+  email: string | undefined; // Can be undefined if dummy constants are cleared
   displayName: string;
   role: 'rider' | 'driver';
   isOnline?: boolean;
@@ -93,7 +98,8 @@ export default function DashboardPage() {
     if (!clientMounted) return;
 
     const simulatedRole = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY);
-    if (simulatedRole) {
+
+    if (simulatedRole && DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL && DUMMY_ADMIN_PASSWORD) {
       const role = simulatedRole as 'rider' | 'driver';
       const dummyEmail = role === 'rider' ? DUMMY_ADMIN_RIDER_EMAIL : DUMMY_ADMIN_DRIVER_EMAIL;
 
@@ -130,7 +136,7 @@ export default function DashboardPage() {
           getIdTokenResult: async () => ({ token: 'dummy-token' } as any),
           reload: async () => {}, toJSON: () => ({}),
           photoURL: null, phoneNumber: null,
-      } as FirebaseUser;
+      } as FirebaseUser; // Type assertion is okay for this mock
       setFirebaseUser(mockFirebaseUser);
 
       if (role === 'driver') {
@@ -153,11 +159,26 @@ export default function DashboardPage() {
       }
 
       setIsLoadingUser(false);
-      setIsLoadingData(false);
+      setIsLoadingData(false); // Dummy data is "loaded"
       return;
+    } else if (clientMounted && localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) {
+        // If DUMMY_ADMIN_STORAGE_KEY is present but constants are not (misconfiguration)
+        console.warn("Dummy admin key found in localStorage, but dev constants are missing. Clearing dummy admin state.");
+        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
+        if (!isFirebaseConfigured || !auth) {
+            router.push('/login');
+        } else {
+            auth.signOut().finally(() => router.push('/login'));
+        }
+        setIsLoadingUser(false);
+        setIsLoadingData(false);
+        return; // Prevent further execution in this effect
     }
 
+
     if (!isFirebaseConfigured || !auth) {
+      // If not using dummy admin and Firebase is not configured, redirect to login.
+      // The login page will show FirebaseNotConfiguredCard.
       if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) {
           router.push('/login');
       }
@@ -185,7 +206,7 @@ export default function DashboardPage() {
             }
           } else {
             toast({ title: "Error", description: "User data not found. Please try logging out and in again.", variant: "destructive" });
-            if (auth) auth.signOut();
+            if (auth) auth.signOut(); // No need to await, just fire and forget
           }
         }
       } else {
@@ -196,17 +217,20 @@ export default function DashboardPage() {
       setIsLoadingUser(false);
     });
     return () => unsubscribeAuth();
-  }, [clientMounted]);
+  }, [clientMounted]); // router and toast are stable, no need to add them as deps for this initial setup
 
   React.useEffect(() => {
     if (!clientMounted) return;
 
+    // If using dummy admin, data is already "loaded" or mocked, skip Firestore listeners
     if (userData?.uid === 'dummy-admin-id') {
       setIsLoadingData(false);
       return;
     }
 
     if (!db || !auth || !firebaseUser || !userData) {
+      // If not dummy admin, and essential Firebase objects/data are missing, don't proceed
+      setIsLoadingData(false); // No data to load
       return;
     }
 
@@ -215,6 +239,7 @@ export default function DashboardPage() {
     const promises: Promise<void>[] = [];
 
     if (userData.role === 'rider') {
+      // Active Rider Rides
       promises.push(new Promise<void>((resolve) => {
         const activeRidesQuery = query(
           collection(db, 'rides'),
@@ -228,12 +253,13 @@ export default function DashboardPage() {
         }, (error) => {
           console.error("Error fetching active rider rides:", error);
           toast({title: "Error", description: "Could not fetch active rides.", variant: "destructive"});
-          setActiveRiderRides([]);
-          resolve();
+          setActiveRiderRides([]); // Clear on error
+          resolve(); // Resolve even on error to not block Promise.allSettled
         });
         unsubscribers.push(unsubscribe);
       }));
 
+      // Rider Ride History
       promises.push(new Promise<void>((resolve) => {
         const historyRidesQuery = query(
           collection(db, 'rides'),
@@ -254,12 +280,13 @@ export default function DashboardPage() {
       }));
 
     } else if (userData.role === 'driver') {
+      // Incoming Ride Requests (only if driver is online)
       if (isDriverOnline) {
         promises.push(new Promise<void>((resolve) => {
           const requestsQuery = query(
             collection(db, 'rides'),
             where('status', '==', 'pending'),
-            orderBy('createdAt', 'asc')
+            orderBy('createdAt', 'asc') // Oldest requests first
           );
           const unsubscribe = onSnapshot(requestsQuery, (snapshot) => {
             setIncomingRideRequests(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
@@ -273,14 +300,16 @@ export default function DashboardPage() {
           unsubscribers.push(unsubscribe);
         }));
       } else {
-        setIncomingRideRequests([]); 
+        setIncomingRideRequests([]); // Clear requests if driver goes offline
       }
 
+      // Active Driver Ride
       promises.push(new Promise<void>((resolve) => {
         const activeDriverRideQuery = query(
           collection(db, 'rides'),
           where('driverId', '==', firebaseUser.uid),
           where('status', 'in', ['accepted', 'in_progress'])
+          // No orderBy needed as a driver should only have one such ride
         );
         const unsubscribe = onSnapshot(activeDriverRideQuery, (snapshot) => {
           if (!snapshot.empty) {
@@ -298,6 +327,7 @@ export default function DashboardPage() {
         unsubscribers.push(unsubscribe);
       }));
 
+      // Driver Trip History
       promises.push(new Promise<void>((resolve) => {
          const driverHistoryQuery = query(
           collection(db, 'rides'),
@@ -318,12 +348,19 @@ export default function DashboardPage() {
       }));
     }
 
-    Promise.allSettled(promises).then(() => {
-      setIsLoadingData(false);
-    });
+    // Only proceed if there are actual listeners to set up
+    if (promises.length > 0) {
+        Promise.allSettled(promises).then(() => {
+          setIsLoadingData(false);
+        });
+    } else {
+        // If no listeners were set up (e.g. driver offline, no specific data needed yet)
+        setIsLoadingData(false);
+    }
+
 
     return () => unsubscribers.forEach(unsub => unsub());
-  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]);
+  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]); // toast is stable
 
 
   const handleRequestRide = async () => {
@@ -614,7 +651,7 @@ export default function DashboardPage() {
   }
 
   if (!userData) {
-     return renderPageSkeletons();
+     return renderPageSkeletons(); // Should be caught by auth listener redirection or dummy admin setup
   }
 
   const DummyAdminControlsCard = () => (
@@ -661,7 +698,7 @@ export default function DashboardPage() {
           rideType={rideType}
           setRideType={setRideType}
           handleRequestRide={handleRequestRide}
-          formDisabled={isLoadingData}
+          formDisabled={isLoadingData || isRequestingRide}
           isSubmittingRequest={isRequestingRide}
         />
 
@@ -703,7 +740,7 @@ export default function DashboardPage() {
         <DriverModeCard
           isDriverOnline={isDriverOnline}
           handleToggleOnlineStatus={handleToggleOnlineStatus}
-          isLoading={isLoadingData}
+          isLoading={isLoadingData || isTogglingOnlineStatus}
           isTogglingOnline={isTogglingOnlineStatus}
         />
 
@@ -809,5 +846,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
