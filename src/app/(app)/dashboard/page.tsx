@@ -191,6 +191,7 @@ export default function DashboardPage() {
     }
 
     if (userData?.uid === 'dummy-admin-id') {
+        // Ensure isLoadingData is false if it was set true by a previous real-user data fetch attempt
         if (isLoadingData) setIsLoadingData(false); 
         return;
     }
@@ -265,7 +266,7 @@ export default function DashboardPage() {
     }
     setIsLoadingData(false); 
     return () => unsubscribers.forEach(unsub => unsub());
-  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast, isLoadingData]);
+  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]);
 
 
   const handleRequestRide = async () => {
