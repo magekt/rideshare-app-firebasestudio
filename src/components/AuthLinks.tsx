@@ -17,23 +17,31 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { isFirebaseConfigured, auth } from '@/lib/firebase'; 
 import type { User } from 'firebase/auth';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AuthLinks() {
   const pathname = usePathname();
   const [user, setUser] = React.useState<User | null>(null);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [isLoadingAuth, setIsLoadingAuth] = React.useState(true);
+  const [clientMounted, setClientMounted] = React.useState(false);
 
   React.useEffect(() => {
+    setClientMounted(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!clientMounted) return;
+
     if (isFirebaseConfigured && auth) {
       const unsubscribe = auth.onAuthStateChanged((currentUser) => {
         setUser(currentUser);
-        setIsLoading(false);
+        setIsLoadingAuth(false);
       });
       return () => unsubscribe();
     } else {
-      setIsLoading(false);
+      setIsLoadingAuth(false); // Firebase not configured, so not loading auth state
     }
-  }, []);
+  }, [clientMounted]);
 
   const handleLogout = async () => {
     if (auth) {
@@ -42,21 +50,20 @@ export default function AuthLinks() {
         // setUser(null); // Handled by onAuthStateChanged
       } catch (error) {
         console.error("Error signing out: ", error);
-        // Potentially show a toast message here
       }
     }
   };
 
-  if (isLoading) {
+  if (!clientMounted || isLoadingAuth) {
     return (
       <div className="flex items-center space-x-2">
-        <div className="h-8 w-16 rounded-md bg-muted animate-pulse"></div>
-        <div className="h-8 w-16 rounded-md bg-muted animate-pulse"></div>
+        <Skeleton className="h-8 w-16 rounded-md" />
+        <Skeleton className="h-8 w-16 rounded-md" />
       </div>
     );
   }
 
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured) { // Checked after client mount
      return (
       <div className="flex items-center space-x-2">
         <Button asChild variant="ghost" disabled>
@@ -98,7 +105,6 @@ export default function AuthLinks() {
               <span>Dashboard</span>
             </Link>
           </DropdownMenuItem>
-          {/* Add other links like Profile, Settings etc. here */}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={handleLogout}>
             <LogOut className="mr-2 h-4 w-4" />
@@ -109,7 +115,6 @@ export default function AuthLinks() {
     );
   }
 
-  // Hide login/signup on their respective pages
   if (pathname === '/login' || pathname === '/signup') {
     return null;
   }

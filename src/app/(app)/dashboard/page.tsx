@@ -7,10 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
@@ -25,10 +22,8 @@ interface UserData {
   email: string;
   displayName: string;
   role: 'rider' | 'driver';
-  // Driver specific
   isOnline?: boolean;
   vehicleDetails?: string;
-  // Rider specific
   paymentMethod?: string;
 }
 
@@ -42,7 +37,7 @@ interface RideRequest {
   status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
   driverId?: string;
   driverName?: string;
-  createdAt: any; // Firestore Timestamp
+  createdAt: any; 
   price?: number;
 }
 
@@ -53,22 +48,27 @@ export default function DashboardPage() {
   const [firebaseUser, setFirebaseUser] = React.useState<FirebaseUser | null>(null);
   const [userData, setUserData] = React.useState<UserData | null>(null);
   const [isLoadingUser, setIsLoadingUser] = React.useState(true);
-  const [isLoadingData, setIsLoadingData] = React.useState(true); // For rides, etc.
+  const [isLoadingData, setIsLoadingData] = React.useState(true);
+  const [clientMounted, setClientMounted] = React.useState(false);
 
-  // Rider states
   const [origin, setOrigin] = React.useState('');
   const [destination, setDestination] = React.useState('');
   const [rideType, setRideType] = React.useState('standard');
   const [activeRiderRides, setActiveRiderRides] = React.useState<RideRequest[]>([]);
   const [riderRideHistory, setRiderRideHistory] = React.useState<RideRequest[]>([]);
 
-  // Driver states
   const [isDriverOnline, setIsDriverOnline] = React.useState(false);
   const [incomingRideRequests, setIncomingRideRequests] = React.useState<RideRequest[]>([]);
   const [activeDriverRide, setActiveDriverRide] = React.useState<RideRequest | null>(null);
   const [driverTripHistory, setDriverTripHistory] = React.useState<RideRequest[]>([]);
 
   React.useEffect(() => {
+    setClientMounted(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!clientMounted) return;
+
     if (!isFirebaseConfigured || !auth) {
       router.push('/login');
       return;
@@ -87,7 +87,7 @@ export default function DashboardPage() {
             }
           } else {
             toast({ title: "Error", description: "User data not found.", variant: "destructive" });
-            auth.signOut(); // Log out if user data is missing
+            if (auth) auth.signOut(); 
           }
         }
       } else {
@@ -96,12 +96,11 @@ export default function DashboardPage() {
       setIsLoadingUser(false);
     });
     return () => unsubscribeAuth();
-  }, [router, toast]);
+  }, [clientMounted, router, toast]);
 
-  // Data fetching effects based on user role
   React.useEffect(() => {
-    if (!db || !firebaseUser || !userData) {
-      setIsLoadingData(false);
+    if (!clientMounted || !db || !firebaseUser || !userData) {
+      if (clientMounted) setIsLoadingData(false);
       return;
     }
     setIsLoadingData(true);
@@ -109,7 +108,6 @@ export default function DashboardPage() {
     let unsubscribers: (() => void)[] = [];
 
     if (userData.role === 'rider') {
-      // Fetch active rider rides
       const activeRidesQuery = query(
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
@@ -118,9 +116,8 @@ export default function DashboardPage() {
       );
       unsubscribers.push(onSnapshot(activeRidesQuery, (snapshot) => {
         setActiveRiderRides(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
-      }));
+      }, (error) => { console.error("Error fetching active rider rides:", error); toast({title: "Error", description: "Could not fetch active rides.", variant: "destructive"}); }));
 
-      // Fetch rider ride history
       const historyRidesQuery = query(
         collection(db, 'rides'),
         where('riderId', '==', firebaseUser.uid),
@@ -129,24 +126,21 @@ export default function DashboardPage() {
       );
       unsubscribers.push(onSnapshot(historyRidesQuery, (snapshot) => {
         setRiderRideHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
-      }));
+      }, (error) => { console.error("Error fetching rider history:", error); toast({title: "Error", description: "Could not fetch ride history.", variant: "destructive"}); }));
     } else if (userData.role === 'driver') {
-      // Fetch incoming ride requests (if online)
       if (isDriverOnline) {
         const requestsQuery = query(
           collection(db, 'rides'),
           where('status', '==', 'pending'),
-          // Potentially add geographical constraints here in a real app
           orderBy('createdAt', 'asc')
         );
         unsubscribers.push(onSnapshot(requestsQuery, (snapshot) => {
           setIncomingRideRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
-        }));
+        }, (error) => { console.error("Error fetching incoming requests:", error); toast({title: "Error", description: "Could not fetch incoming requests.", variant: "destructive"}); }));
       } else {
         setIncomingRideRequests([]);
       }
 
-      // Fetch active driver ride
       const activeDriverRideQuery = query(
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
@@ -158,9 +152,8 @@ export default function DashboardPage() {
         } else {
           setActiveDriverRide(null);
         }
-      }));
+      }, (error) => { console.error("Error fetching active driver ride:", error); toast({title: "Error", description: "Could not fetch active ride.", variant: "destructive"}); }));
       
-      // Fetch driver trip history
        const driverHistoryQuery = query(
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
@@ -169,11 +162,11 @@ export default function DashboardPage() {
       );
       unsubscribers.push(onSnapshot(driverHistoryQuery, (snapshot) => {
         setDriverTripHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
-      }));
+      }, (error) => { console.error("Error fetching driver history:", error); toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"}); }));
     }
     setIsLoadingData(false);
     return () => unsubscribers.forEach(unsub => unsub());
-  }, [db, firebaseUser, userData, isDriverOnline]);
+  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]);
 
 
   const handleRequestRide = async () => {
@@ -191,7 +184,7 @@ export default function DashboardPage() {
         rideType,
         status: 'pending',
         createdAt: serverTimestamp(),
-        price: Math.floor(Math.random() * 20) + 5, // Placeholder price
+        price: Math.floor(Math.random() * 20) + 5, 
       });
       toast({ title: "Ride Requested", description: "Searching for available drivers." });
       setOrigin('');
@@ -250,17 +243,31 @@ export default function DashboardPage() {
     setIsLoadingData(false);
   };
 
-  if (isLoadingUser || !userData) {
-    return (
-      <div className="container mx-auto p-4 md:p-8">
-        <Skeleton className="h-10 w-1/4 mb-4" />
-        <Skeleton className="h-8 w-1/2 mb-8" />
-        <div className="grid md:grid-cols-2 gap-6">
-          <Card><CardHeader><Skeleton className="h-6 w-3/4 mb-2" /><Skeleton className="h-4 w-1/2" /></CardHeader><CardContent><Skeleton className="h-24 w-full" /></CardContent></Card>
-          <Card><CardHeader><Skeleton className="h-6 w-3/4 mb-2" /><Skeleton className="h-4 w-1/2" /></CardHeader><CardContent><Skeleton className="h-24 w-full" /></CardContent></Card>
-        </div>
+  const renderSkeletons = () => (
+    <div className="container mx-auto p-4 md:p-8">
+      <Skeleton className="h-10 w-1/2 mb-2" />
+      <Skeleton className="h-6 w-3/4 mb-8" />
+      <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
+        {[...Array(4)].map((_, i) => (
+          <Card key={i}>
+            <CardHeader>
+              <Skeleton className="h-6 w-3/4 mb-2" />
+              <Skeleton className="h-4 w-1/2" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-24 w-full" />
+            </CardContent>
+            <CardFooter>
+              <Skeleton className="h-10 w-1/3" />
+            </CardFooter>
+          </Card>
+        ))}
       </div>
-    );
+    </div>
+  );
+
+  if (!clientMounted || isLoadingUser) {
+    return renderSkeletons();
   }
   
   if (!isFirebaseConfigured) {
@@ -269,6 +276,10 @@ export default function DashboardPage() {
         <FirebaseNotConfiguredCard featureName="Dashboard" />
       </div>
     );
+  }
+
+  if (!userData) { // User data not loaded yet, or user not found after check
+     return renderSkeletons(); // Or a more specific "user not found" message
   }
 
   const RiderView = () => (
@@ -302,7 +313,7 @@ export default function DashboardPage() {
           </div>
         </CardContent>
         <CardFooter>
-          <Button onClick={handleRequestRide} className="w-full" isLoading={isLoadingData}>Request Ride</Button>
+          <Button onClick={handleRequestRide} className="w-full" isLoading={isLoadingData} disabled={isLoadingData}>Request Ride</Button>
         </CardFooter>
       </Card>
 
@@ -310,9 +321,9 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-h-[10rem]">
           {isLoadingData && <Skeleton className="h-20 w-full" />}
-          {!isLoadingData && activeRiderRides.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No active rides.</div>}
+          {!isLoadingData && activeRiderRides.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No active rides.</div>}
           {!isLoadingData && activeRiderRides.map(ride => (
             <Card key={ride.id} className="mb-4">
               <CardHeader>
@@ -322,7 +333,7 @@ export default function DashboardPage() {
               {ride.driverName && <CardContent><p className="text-sm">Driver: {ride.driverName}</p></CardContent>}
               {ride.status === 'pending' && 
                 <CardFooter>
-                  <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')}>Cancel Request</Button>
+                  <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')} disabled={isLoadingData}>Cancel Request</Button>
                 </CardFooter>
               }
             </Card>
@@ -334,9 +345,9 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-h-[10rem]">
           {isLoadingData && <Skeleton className="h-20 w-full" />}
-          {!isLoadingData && riderRideHistory.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No past rides.</div>}
+          {!isLoadingData && riderRideHistory.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No past rides.</div>}
           {!isLoadingData && riderRideHistory.map(ride => (
              <Card key={ride.id} className="mb-2">
               <CardContent className="pt-4">
@@ -360,7 +371,6 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground">Manage your payment details here.</p>
-          {/* Placeholder for payment method management */}
           <div className="h-20 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2">Payment settings coming soon.</div>
         </CardContent>
       </Card>
@@ -386,10 +396,10 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-h-[10rem]">
           {isLoadingData && <Skeleton className="h-20 w-full" />}
-          {!isLoadingData && !isDriverOnline && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">Go online to see requests.</div>}
-          {!isLoadingData && isDriverOnline && incomingRideRequests.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No pending requests.</div>}
+          {!isLoadingData && !isDriverOnline && <div className="h-full flex items-center justify-center text-muted-foreground">Go online to see requests.</div>}
+          {!isLoadingData && isDriverOnline && incomingRideRequests.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No pending requests.</div>}
           {!isLoadingData && isDriverOnline && incomingRideRequests.map(ride => (
             <Card key={ride.id} className="mb-4">
               <CardHeader>
@@ -398,7 +408,7 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent><p className="text-sm">Rider: {ride.riderName} | Type: {ride.rideType}</p></CardContent>
               <CardFooter>
-                <Button size="sm" onClick={() => handleAcceptRide(ride.id)} isLoading={isLoadingData}>Accept Ride</Button>
+                <Button size="sm" onClick={() => handleAcceptRide(ride.id)} isLoading={isLoadingData} disabled={isLoadingData || !!activeDriverRide}>Accept Ride</Button>
               </CardFooter>
             </Card>
           ))}
@@ -413,19 +423,18 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <p>Status: <span className="font-semibold">{activeDriverRide.status.replace('_', ' ')}</span></p>
-            {/* Add map integration or more details here */}
           </CardContent>
           <CardFooter className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
             {activeDriverRide.status === 'accepted' && 
-              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')} isLoading={isLoadingData}>
+              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')} isLoading={isLoadingData} disabled={isLoadingData}>
                 <Clock className="mr-2 h-4 w-4"/> Mark as In Progress
               </Button>}
             {activeDriverRide.status === 'in_progress' && 
-              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')} isLoading={isLoadingData}>
+              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')} isLoading={isLoadingData} disabled={isLoadingData}>
                 <CheckCircle className="mr-2 h-4 w-4"/>Complete Ride
               </Button>}
             {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') && 
-              <Button variant="outline" className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')} isLoading={isLoadingData}>
+              <Button variant="outline" className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')} isLoading={isLoadingData} disabled={isLoadingData}>
                 <XCircle className="mr-2 h-4 w-4"/>Cancel Ride
               </Button>}
           </CardFooter>
@@ -436,9 +445,9 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-h-[10rem]">
           {isLoadingData && <Skeleton className="h-20 w-full" />}
-          {!isLoadingData && driverTripHistory.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No trip history.</div>}
+          {!isLoadingData && driverTripHistory.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No trip history.</div>}
           {!isLoadingData && driverTripHistory.map(ride => (
             <Card key={ride.id} className="mb-2">
               <CardContent className="pt-4">
@@ -462,7 +471,6 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground">Manage your payout preferences here.</p>
-          {/* Placeholder for payout settings */}
           <div className="h-20 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2">Payout settings coming soon.</div>
         </CardContent>
       </Card>
@@ -478,11 +486,6 @@ export default function DashboardPage() {
       
       {userData.role === 'rider' ? <RiderView /> : <DriverView />}
       
-      {!isFirebaseConfigured && 
-        <div className="mt-8">
-          <FirebaseNotConfiguredCard />
-        </div>
-      }
     </div>
   );
 }

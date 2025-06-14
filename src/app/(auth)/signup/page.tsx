@@ -10,7 +10,6 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label'; // FormLabel is part of Form component
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
@@ -19,6 +18,7 @@ import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { UserPlus } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const signupSchema = z.object({
   fullName: z.string().min(2, { message: 'Full name must be at least 2 characters.' }),
@@ -33,6 +33,11 @@ export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = React.useState(false);
+  const [clientMounted, setClientMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setClientMounted(true);
+  }, []);
 
   const form = useForm<SignupFormValues>({
     resolver: zodResolver(signupSchema),
@@ -40,7 +45,7 @@ export default function SignupPage() {
       fullName: '',
       email: '',
       password: '',
-      role: undefined, // Or 'rider' as default
+      role: undefined,
     },
   });
 
@@ -60,7 +65,6 @@ export default function SignupPage() {
 
       await updateProfile(user, { displayName: data.fullName });
 
-      // Store additional user info in Firestore
       await setDoc(doc(db, 'users', user.uid), {
         uid: user.uid,
         email: user.email,
@@ -88,6 +92,30 @@ export default function SignupPage() {
       setIsLoading(false);
     }
   };
+
+  if (!clientMounted) {
+    return (
+      <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <Skeleton className="mx-auto h-10 w-10 rounded-full mb-2" />
+            <Skeleton className="h-6 w-3/4 mx-auto mb-1" />
+            <Skeleton className="h-4 w-full mx-auto" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-20 w-full" /> 
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+          <CardFooter className="flex flex-col items-center text-sm">
+            <Skeleton className="h-4 w-3/4" />
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
 
   if (!isFirebaseConfigured) {
     return (

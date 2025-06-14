@@ -10,13 +10,13 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { isFirebaseConfigured, auth } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { LogIn } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -29,6 +29,11 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = React.useState(false);
+  const [clientMounted, setClientMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setClientMounted(true);
+  }, []);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -55,7 +60,7 @@ export default function LoginPage() {
         title: 'Login Successful',
         description: "Welcome back!",
       });
-      router.push('/dashboard'); // Redirect to dashboard after login
+      router.push('/dashboard');
     } catch (error: any) {
       console.error('Login error:', error);
       const errorMessage = error.code === 'auth/invalid-credential' 
@@ -74,6 +79,34 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
+
+  if (!clientMounted) {
+    return (
+      <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <Skeleton className="mx-auto h-10 w-10 rounded-full mb-2" />
+            <Skeleton className="h-6 w-3/4 mx-auto mb-1" />
+            <Skeleton className="h-4 w-full mx-auto" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-1/4" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-1/4" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+          <CardFooter className="flex flex-col items-center text-sm">
+            <Skeleton className="h-4 w-3/4" />
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
 
   if (!isFirebaseConfigured) {
     return (
