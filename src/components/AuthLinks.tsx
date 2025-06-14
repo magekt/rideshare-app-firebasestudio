@@ -1,3 +1,127 @@
-// This file is intentionally left blank as it has been removed.
-// This component handled authentication links in the header for the previous rideshare application
-// and is not a core feature of the Digital Dharma application.
+
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { usePathname } from 'next/navigation';
+import { UserCircle, LogOut } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { isFirebaseConfigured, auth } from '@/lib/firebase'; 
+import type { User } from 'firebase/auth';
+
+export default function AuthLinks() {
+  const pathname = usePathname();
+  const [user, setUser] = React.useState<User | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    if (isFirebaseConfigured && auth) {
+      const unsubscribe = auth.onAuthStateChanged((currentUser) => {
+        setUser(currentUser);
+        setIsLoading(false);
+      });
+      return () => unsubscribe();
+    } else {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleLogout = async () => {
+    if (auth) {
+      try {
+        await auth.signOut();
+        // setUser(null); // Handled by onAuthStateChanged
+      } catch (error) {
+        console.error("Error signing out: ", error);
+        // Potentially show a toast message here
+      }
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center space-x-2">
+        <div className="h-8 w-16 rounded-md bg-muted animate-pulse"></div>
+        <div className="h-8 w-16 rounded-md bg-muted animate-pulse"></div>
+      </div>
+    );
+  }
+
+  if (!isFirebaseConfigured) {
+     return (
+      <div className="flex items-center space-x-2">
+        <Button asChild variant="ghost" disabled>
+          <Link href="/login">Login</Link>
+        </Button>
+        <Button asChild disabled>
+          <Link href="/signup">Sign Up</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  if (user) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={user.photoURL || undefined} alt={user.displayName || user.email || 'User'} />
+              <AvatarFallback>
+                {user.displayName ? user.displayName.charAt(0).toUpperCase() : user.email ? user.email.charAt(0).toUpperCase() : <UserCircle className="h-5 w-5" />}
+              </AvatarFallback>
+            </Avatar>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="w-56" align="end" forceMount>
+          <DropdownMenuLabel className="font-normal">
+            <div className="flex flex-col space-y-1">
+              <p className="text-sm font-medium leading-none">{user.displayName || 'User'}</p>
+              <p className="text-xs leading-none text-muted-foreground">
+                {user.email}
+              </p>
+            </div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard">
+              <UserCircle className="mr-2 h-4 w-4" />
+              <span>Dashboard</span>
+            </Link>
+          </DropdownMenuItem>
+          {/* Add other links like Profile, Settings etc. here */}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={handleLogout}>
+            <LogOut className="mr-2 h-4 w-4" />
+            <span>Log out</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  // Hide login/signup on their respective pages
+  if (pathname === '/login' || pathname === '/signup') {
+    return null;
+  }
+
+  return (
+    <div className="flex items-center space-x-2">
+      <Button asChild variant="ghost">
+        <Link href="/login">Login</Link>
+      </Button>
+      <Button asChild>
+        <Link href="/signup">Sign Up</Link>
+      </Button>
+    </div>
+  );
+}

@@ -1,73 +1,131 @@
 
-# Digital Dharma
+# RideShare App
 
-**Digital Dharma** is an innovative application designed to provide users with AI-driven insights and guidance based on the ancient teachings of the Yoga Sutras. It features a unique (planned) 3D digital persona that engages users in calming activities while processing queries and generating wisdom.
+RideShare App is a modern, responsive ridesharing application built with Next.js, Firebase, and ShadCN UI components. It allows users to sign up as riders or drivers, request rides, manage their trips, and more.
 
 ## Core Features
 
-*   **Persona Visualization (Planned)**: A 3D digital persona, reminiscent of 'The Matrix' glyphs, performs calming activities in a serene, abstract environment. This persona embodies mindfulness and tranquility.
-*   **AI-Driven Dialogue**: Utilizes Genkit with Gemini AI to process text input, crafting responses aligned with Yoga Sutra teachings. The AI is designed to cross-check its own answers for accuracy and contextual relevance.
-*   **Video Generation (Planned)**: Future capability to generate video content of the digital guru speaking and teaching, based on AI-generated text.
-*   **Voice Input (Planned)**: Future implementation of high-fidelity voice-to-text for hands-free interaction.
-*   **Session Page**: A dedicated page `/session` for users to interact with the AI guru.
-
-## Style Guidelines
-
-*   **Primary Color**: Muted Gold (`#C2B280`) - Evoking wisdom and serenity.
-*   **Background Color**: Off-White (`#F5F5DC`) - Providing a calming backdrop.
-*   **Accent Color**: Deep Purple (`#702963`) - Highlighting key interactive elements.
-*   **Font**: Clean and readable, prioritizing legibility (Currently GeistSans).
-*   **Icons**: Subtle, minimalist icons.
-*   **Animations**: Gentle, flowing transitions to mimic meditative flow.
+*   **User Authentication**: Secure login and signup for riders and drivers using Firebase Authentication.
+*   **Role-Based Access**: Differentiated experiences for riders (requesting rides, viewing history) and drivers (managing online status, accepting requests, viewing earnings).
+*   **Ride Management**:
+    *   Riders can request rides by specifying origin, destination, and ride type.
+    *   Drivers can go online/offline, view incoming ride requests, and accept them.
+    *   Real-time (placeholder) updates for ride statuses (pending, accepted, in-progress, completed, cancelled).
+*   **Dashboard**: Centralized hub for users to manage their activities.
+    *   **Rider Dashboard**: Request rides, view active rides, ride history, manage payment methods (placeholder).
+    *   **Driver Dashboard**: Toggle online status, view incoming requests, manage current ride, view trip history & earnings (placeholder), manage payout settings (placeholder).
+*   **Responsive UI**: Built with ShadCN UI and Tailwind CSS for a great experience on all devices.
 
 ## Tech Stack
 
-*   **Frontend**: Next.js (React) with App Router
-*   **UI**: ShadCN UI Components, Tailwind CSS
-*   **AI**: Genkit (leveraging Gemini AI models)
+*   **Framework**: Next.js (with App Router)
+*   **Authentication**: Firebase Authentication
+*   **Database**: Firestore (for user data, ride requests, etc.)
+*   **UI Components**: ShadCN UI
+*   **Styling**: Tailwind CSS
+*   **Form Management**: React Hook Form with Zod for validation
+*   **State Management**: React Context / `useState` (can be extended with Zustand or Redux if needed)
+*   **Deployment**: Vercel (recommended for Next.js) or any Node.js compatible platform.
 
 ## Getting Started (Development)
 
-This project is set up to be developed within Firebase Studio or a similar Next.js compatible environment.
+### Prerequisites
 
-1.  **Install Dependencies**:
+*   Node.js (v18 or later recommended)
+*   npm or yarn
+*   A Firebase project set up with Authentication (Email/Password) and Firestore enabled.
+
+### Installation
+
+1.  **Clone the repository**:
+    ```bash
+    git clone <repository-url>
+    cd next-rideshare-app
+    ```
+
+2.  **Install Dependencies**:
     ```bash
     npm install
     # or
     yarn install
     ```
 
-2.  **Environment Variables**:
-    For AI features (Genkit with Gemini), ensure you have the necessary API keys and configurations for Google Cloud. 
-    If running locally, you will need a `.env.local` file with your Google AI/Gemini API key. Example:
+3.  **Set up Environment Variables**:
+    Create a `.env.local` file in the root of your project and add your Firebase project configuration:
+    ```env
+    NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_api_key
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_firebase_auth_domain
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_firebase_project_id
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_firebase_storage_bucket
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_firebase_messaging_sender_id
+    NEXT_PUBLIC_FIREBASE_APP_ID=your_firebase_app_id
+    # Optional, for Firebase Analytics
+    # NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=your_firebase_measurement_id 
     ```
-    # Example - actual variables depend on Genkit/Gemini setup
-    # Ensure this is configured for Genkit to access Gemini models
-    GOOGLE_API_KEY=your_google_api_key_for_gemini
-    ```
-    Refer to Genkit documentation for specific environment variable names if `GOOGLE_API_KEY` is not the one used by your Genkit Google AI plugin configuration.
+    You can find these values in your Firebase project settings:
+    Project Settings > General > Your apps > SDK setup and configuration.
 
-3.  **Run the Development Server**:
+4.  **Run the Development Server**:
     ```bash
     npm run dev
     # or
     yarn dev
     ```
-    Open [http://localhost:9002](http://localhost:9002) (or your configured port) to see the app.
+    The application will be available at `http://localhost:3000` (or your configured port).
 
 ## Project Structure
 
-*   `src/app/`: Main application routes (App Router). Includes `/` (homepage) and `/session`.
-*   `src/components/`: Reusable React components, including ShadCN UI.
-*   `src/ai/`: Genkit flows and AI-related logic.
-*   `src/lib/`: Utility functions (e.g., Firebase setup if used by Genkit or future features).
+*   `src/app/`: Main application routes (App Router).
+    *   `src/app/page.tsx`: Homepage.
+    *   `src/app/(auth)/`: Authentication-related routes (login, signup).
+    *   `src/app/(app)/`: Authenticated app routes (dashboard).
+*   `src/components/`: Reusable React components.
+    *   `src/components/ui/`: ShadCN UI components.
+*   `src/lib/`: Utility functions, Firebase setup (`firebase.ts`).
+*   `src/hooks/`: Custom React hooks (e.g., `useToast.ts`).
 *   `public/`: Static assets.
+
+## Firestore Data Model (Simplified)
+
+*   **users** (collection)
+    *   `{userId}` (document)
+        *   `uid`: string (Firebase Auth UID)
+        *   `email`: string
+        *   `displayName`: string
+        *   `role`: "rider" | "driver"
+        *   `createdAt`: timestamp
+        *   `isOnline?`: boolean (for drivers)
+        *   `vehicleDetails?`: string (for drivers)
+        *   `paymentMethod?`: string (for riders, placeholder)
+
+*   **rides** (collection)
+    *   `{rideId}` (document)
+        *   `riderId`: string (UID of the rider)
+        *   `riderName`: string
+        *   `origin`: string
+        *   `destination`: string
+        *   `rideType`: "standard" | "xl" | "premium"
+        *   `status`: "pending" | "accepted" | "in_progress" | "completed" | "cancelled"
+        *   `createdAt`: timestamp
+        *   `driverId?`: string (UID of the driver, if accepted)
+        *   `driverName?`: string
+        *   `price?`: number (estimated or final price)
+        *   `updatedAt?`: timestamp
 
 ## Development Guidelines
 
-*   Follow Next.js best practices (Server Components, App Router).
+*   Follow Next.js best practices (Server Components where appropriate, App Router).
 *   Utilize TypeScript for type safety.
 *   Write clean, readable, and performant code.
-*   Use Genkit for all AI integrations.
-*   Adhere to the specified style guidelines.
-*   Focus on the core interaction on the `/session` page.
+*   Use ShadCN UI components for consistency.
+*   Ensure Firebase interactions are secure (e.g., using Firestore security rules - not covered in this basic setup).
+*   Commit frequently with clear messages.
+
+## Contributing
+
+Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+Please make sure to update tests as appropriate.
+
+## License
+
+[MIT](LICENSE.md) (Assuming MIT, add a LICENSE.md file if needed)

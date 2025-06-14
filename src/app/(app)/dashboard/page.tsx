@@ -1,5 +1,488 @@
-// This page is not part of Digital Dharma.
-// Providing a minimal component to prevent build/runtime errors if accessed.
+
+'use client';
+
+import * as React from 'react';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
+import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
+import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
+import { Car, User, MapPin, DollarSign, Briefcase, ListOrdered, History, CarFront, ToggleRight, CheckCircle, XCircle, Clock, Route, CreditCard, Banknote, AlertTriangle } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+
+interface UserData {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: 'rider' | 'driver';
+  // Driver specific
+  isOnline?: boolean;
+  vehicleDetails?: string;
+  // Rider specific
+  paymentMethod?: string;
+}
+
+interface RideRequest {
+  id: string;
+  riderId: string;
+  riderName: string;
+  origin: string;
+  destination: string;
+  rideType: string;
+  status: 'pending' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+  driverId?: string;
+  driverName?: string;
+  createdAt: any; // Firestore Timestamp
+  price?: number;
+}
+
+
 export default function DashboardPage() {
-  return null;
+  const router = useRouter();
+  const { toast } = useToast();
+  const [firebaseUser, setFirebaseUser] = React.useState<FirebaseUser | null>(null);
+  const [userData, setUserData] = React.useState<UserData | null>(null);
+  const [isLoadingUser, setIsLoadingUser] = React.useState(true);
+  const [isLoadingData, setIsLoadingData] = React.useState(true); // For rides, etc.
+
+  // Rider states
+  const [origin, setOrigin] = React.useState('');
+  const [destination, setDestination] = React.useState('');
+  const [rideType, setRideType] = React.useState('standard');
+  const [activeRiderRides, setActiveRiderRides] = React.useState<RideRequest[]>([]);
+  const [riderRideHistory, setRiderRideHistory] = React.useState<RideRequest[]>([]);
+
+  // Driver states
+  const [isDriverOnline, setIsDriverOnline] = React.useState(false);
+  const [incomingRideRequests, setIncomingRideRequests] = React.useState<RideRequest[]>([]);
+  const [activeDriverRide, setActiveDriverRide] = React.useState<RideRequest | null>(null);
+  const [driverTripHistory, setDriverTripHistory] = React.useState<RideRequest[]>([]);
+
+  React.useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      router.push('/login');
+      return;
+    }
+    const unsubscribeAuth = auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        setFirebaseUser(user);
+        if (db) {
+          const userDocRef = doc(db, 'users', user.uid);
+          const userDocSnap = await getDoc(userDocRef);
+          if (userDocSnap.exists()) {
+            const fetchedUserData = userDocSnap.data() as UserData;
+            setUserData(fetchedUserData);
+            if (fetchedUserData.role === 'driver') {
+              setIsDriverOnline(fetchedUserData.isOnline || false);
+            }
+          } else {
+            toast({ title: "Error", description: "User data not found.", variant: "destructive" });
+            auth.signOut(); // Log out if user data is missing
+          }
+        }
+      } else {
+        router.push('/login');
+      }
+      setIsLoadingUser(false);
+    });
+    return () => unsubscribeAuth();
+  }, [router, toast]);
+
+  // Data fetching effects based on user role
+  React.useEffect(() => {
+    if (!db || !firebaseUser || !userData) {
+      setIsLoadingData(false);
+      return;
+    }
+    setIsLoadingData(true);
+
+    let unsubscribers: (() => void)[] = [];
+
+    if (userData.role === 'rider') {
+      // Fetch active rider rides
+      const activeRidesQuery = query(
+        collection(db, 'rides'),
+        where('riderId', '==', firebaseUser.uid),
+        where('status', 'in', ['pending', 'accepted', 'in_progress']),
+        orderBy('createdAt', 'desc')
+      );
+      unsubscribers.push(onSnapshot(activeRidesQuery, (snapshot) => {
+        setActiveRiderRides(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+      }));
+
+      // Fetch rider ride history
+      const historyRidesQuery = query(
+        collection(db, 'rides'),
+        where('riderId', '==', firebaseUser.uid),
+        where('status', 'in', ['completed', 'cancelled']),
+        orderBy('createdAt', 'desc')
+      );
+      unsubscribers.push(onSnapshot(historyRidesQuery, (snapshot) => {
+        setRiderRideHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+      }));
+    } else if (userData.role === 'driver') {
+      // Fetch incoming ride requests (if online)
+      if (isDriverOnline) {
+        const requestsQuery = query(
+          collection(db, 'rides'),
+          where('status', '==', 'pending'),
+          // Potentially add geographical constraints here in a real app
+          orderBy('createdAt', 'asc')
+        );
+        unsubscribers.push(onSnapshot(requestsQuery, (snapshot) => {
+          setIncomingRideRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+        }));
+      } else {
+        setIncomingRideRequests([]);
+      }
+
+      // Fetch active driver ride
+      const activeDriverRideQuery = query(
+        collection(db, 'rides'),
+        where('driverId', '==', firebaseUser.uid),
+        where('status', 'in', ['accepted', 'in_progress'])
+      );
+      unsubscribers.push(onSnapshot(activeDriverRideQuery, (snapshot) => {
+        if (!snapshot.empty) {
+          setActiveDriverRide({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as RideRequest);
+        } else {
+          setActiveDriverRide(null);
+        }
+      }));
+      
+      // Fetch driver trip history
+       const driverHistoryQuery = query(
+        collection(db, 'rides'),
+        where('driverId', '==', firebaseUser.uid),
+        where('status', 'in', ['completed', 'cancelled']),
+        orderBy('createdAt', 'desc')
+      );
+      unsubscribers.push(onSnapshot(driverHistoryQuery, (snapshot) => {
+        setDriverTripHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+      }));
+    }
+    setIsLoadingData(false);
+    return () => unsubscribers.forEach(unsub => unsub());
+  }, [db, firebaseUser, userData, isDriverOnline]);
+
+
+  const handleRequestRide = async () => {
+    if (!db || !firebaseUser || !userData || !origin || !destination) {
+      toast({ title: "Missing Information", description: "Please fill in origin and destination.", variant: "destructive" });
+      return;
+    }
+    setIsLoadingData(true);
+    try {
+      await addDoc(collection(db, 'rides'), {
+        riderId: firebaseUser.uid,
+        riderName: userData.displayName,
+        origin,
+        destination,
+        rideType,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        price: Math.floor(Math.random() * 20) + 5, // Placeholder price
+      });
+      toast({ title: "Ride Requested", description: "Searching for available drivers." });
+      setOrigin('');
+      setDestination('');
+    } catch (error) {
+      console.error("Error requesting ride: ", error);
+      toast({ title: "Request Failed", description: "Could not request ride. Please try again.", variant: "destructive" });
+    }
+    setIsLoadingData(false);
+  };
+
+  const handleToggleOnlineStatus = async (online: boolean) => {
+    if (!db || !firebaseUser) return;
+    setIsLoadingData(true);
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    try {
+      await updateDoc(userDocRef, { isOnline: online });
+      setIsDriverOnline(online);
+      toast({ title: `Driver Status: ${online ? "Online" : "Offline"}`, description: online ? "You are now receiving ride requests." : "You are no longer receiving requests." });
+    } catch (error) {
+      console.error("Error updating status: ", error);
+      toast({ title: "Status Update Failed", variant: "destructive" });
+    }
+    setIsLoadingData(false);
+  };
+
+  const handleAcceptRide = async (rideId: string) => {
+     if (!db || !firebaseUser || !userData) return;
+     setIsLoadingData(true);
+     const rideDocRef = doc(db, 'rides', rideId);
+     try {
+       await updateDoc(rideDocRef, { 
+         status: 'accepted',
+         driverId: firebaseUser.uid,
+         driverName: userData.displayName
+        });
+       toast({ title: "Ride Accepted", description: "You can now see the ride in 'My Current Ride'." });
+     } catch (error) {
+       console.error("Error accepting ride: ", error);
+       toast({ title: "Accept Failed", variant: "destructive" });
+     }
+     setIsLoadingData(false);
+  };
+
+  const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
+    if (!db) return;
+    setIsLoadingData(true);
+    const rideDocRef = doc(db, 'rides', rideId);
+    try {
+      await updateDoc(rideDocRef, { status: newStatus });
+      toast({ title: "Ride Updated", description: `Ride status changed to ${newStatus.replace('_', ' ')}.` });
+    } catch (error) {
+      console.error("Error updating ride status: ", error);
+      toast({ title: "Update Failed", variant: "destructive" });
+    }
+    setIsLoadingData(false);
+  };
+
+  if (isLoadingUser || !userData) {
+    return (
+      <div className="container mx-auto p-4 md:p-8">
+        <Skeleton className="h-10 w-1/4 mb-4" />
+        <Skeleton className="h-8 w-1/2 mb-8" />
+        <div className="grid md:grid-cols-2 gap-6">
+          <Card><CardHeader><Skeleton className="h-6 w-3/4 mb-2" /><Skeleton className="h-4 w-1/2" /></CardHeader><CardContent><Skeleton className="h-24 w-full" /></CardContent></Card>
+          <Card><CardHeader><Skeleton className="h-6 w-3/4 mb-2" /><Skeleton className="h-4 w-1/2" /></CardHeader><CardContent><Skeleton className="h-24 w-full" /></CardContent></Card>
+        </div>
+      </div>
+    );
+  }
+  
+  if (!isFirebaseConfigured) {
+    return (
+      <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
+        <FirebaseNotConfiguredCard featureName="Dashboard" />
+      </div>
+    );
+  }
+
+  const RiderView = () => (
+    <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
+      <Card className="md:col-span-1">
+        <CardHeader>
+          <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> Request a Ride</CardTitle>
+          <CardDescription>Find a ride to your destination quickly.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label htmlFor="origin">Origin</Label>
+            <Input id="origin" placeholder="Enter pickup location" value={origin} onChange={(e) => setOrigin(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="destination">Destination</Label>
+            <Input id="destination" placeholder="Enter drop-off location" value={destination} onChange={(e) => setDestination(e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="rideType">Ride Type</Label>
+            <Select value={rideType} onValueChange={setRideType}>
+              <SelectTrigger id="rideType">
+                <SelectValue placeholder="Select ride type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standard">Standard (Sedan)</SelectItem>
+                <SelectItem value="xl">XL (SUV/Van)</SelectItem>
+                <SelectItem value="premium">Premium (Luxury)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+        <CardFooter>
+          <Button onClick={handleRequestRide} className="w-full" isLoading={isLoadingData}>Request Ride</Button>
+        </CardFooter>
+      </Card>
+
+      <Card className="md:col-span-1">
+        <CardHeader>
+          <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {!isLoadingData && activeRiderRides.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No active rides.</div>}
+          {!isLoadingData && activeRiderRides.map(ride => (
+            <Card key={ride.id} className="mb-4">
+              <CardHeader>
+                <CardTitle className="text-base">To: {ride.destination}</CardTitle>
+                <CardDescription>From: {ride.origin} - {ride.status.replace('_', ' ')}</CardDescription>
+              </CardHeader>
+              {ride.driverName && <CardContent><p className="text-sm">Driver: {ride.driverName}</p></CardContent>}
+              {ride.status === 'pending' && 
+                <CardFooter>
+                  <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')}>Cancel Request</Button>
+                </CardFooter>
+              }
+            </Card>
+          ))}
+        </CardContent>
+      </Card>
+      
+      <Card className="md:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {!isLoadingData && riderRideHistory.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No past rides.</div>}
+          {!isLoadingData && riderRideHistory.map(ride => (
+             <Card key={ride.id} className="mb-2">
+              <CardContent className="pt-4">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="font-semibold">To: {ride.destination}</p>
+                    <p className="text-sm text-muted-foreground">From: {ride.origin} - ${ride.price || 'N/A'}</p>
+                  </div>
+                  <span className={`px-2 py-1 text-xs rounded-full ${ride.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    {ride.status.replace('_', ' ')}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </CardContent>
+      </Card>
+       <Card className="md:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" /> Payment Method</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground">Manage your payment details here.</p>
+          {/* Placeholder for payment method management */}
+          <div className="h-20 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2">Payment settings coming soon.</div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+
+  const DriverView = () => (
+    <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
+      <Card className="md:col-span-1">
+        <CardHeader>
+          <CardTitle className="flex items-center"><ToggleRight className="mr-2 h-5 w-5 text-primary" />Driver Mode</CardTitle>
+        </CardHeader>
+        <CardContent className="flex items-center space-x-2">
+          <Switch id="driver-online" checked={isDriverOnline} onCheckedChange={handleToggleOnlineStatus} disabled={isLoadingData}/>
+          <Label htmlFor="driver-online">{isDriverOnline ? "You are Online" : "You are Offline"}</Label>
+        </CardContent>
+        <CardFooter>
+          <CardDescription>{isDriverOnline ? "You will now receive ride requests." : "Go online to start receiving requests."}</CardDescription>
+        </CardFooter>
+      </Card>
+
+      <Card className="md:col-span-1">
+        <CardHeader>
+          <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {!isLoadingData && !isDriverOnline && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">Go online to see requests.</div>}
+          {!isLoadingData && isDriverOnline && incomingRideRequests.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No pending requests.</div>}
+          {!isLoadingData && isDriverOnline && incomingRideRequests.map(ride => (
+            <Card key={ride.id} className="mb-4">
+              <CardHeader>
+                <CardTitle className="text-base">New Request!</CardTitle>
+                <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
+              </CardHeader>
+              <CardContent><p className="text-sm">Rider: {ride.riderName} | Type: {ride.rideType}</p></CardContent>
+              <CardFooter>
+                <Button size="sm" onClick={() => handleAcceptRide(ride.id)} isLoading={isLoadingData}>Accept Ride</Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </CardContent>
+      </Card>
+
+      {activeDriverRide && (
+        <Card className="md:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
+            <CardDescription>Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p>Status: <span className="font-semibold">{activeDriverRide.status.replace('_', ' ')}</span></p>
+            {/* Add map integration or more details here */}
+          </CardContent>
+          <CardFooter className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+            {activeDriverRide.status === 'accepted' && 
+              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')} isLoading={isLoadingData}>
+                <Clock className="mr-2 h-4 w-4"/> Mark as In Progress
+              </Button>}
+            {activeDriverRide.status === 'in_progress' && 
+              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')} isLoading={isLoadingData}>
+                <CheckCircle className="mr-2 h-4 w-4"/>Complete Ride
+              </Button>}
+            {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') && 
+              <Button variant="outline" className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')} isLoading={isLoadingData}>
+                <XCircle className="mr-2 h-4 w-4"/>Cancel Ride
+              </Button>}
+          </CardFooter>
+        </Card>
+      )}
+      
+      <Card className="md:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingData && <Skeleton className="h-20 w-full" />}
+          {!isLoadingData && driverTripHistory.length === 0 && <div className="h-40 bg-muted rounded-md flex items-center justify-center text-muted-foreground">No trip history.</div>}
+          {!isLoadingData && driverTripHistory.map(ride => (
+            <Card key={ride.id} className="mb-2">
+              <CardContent className="pt-4">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="font-semibold">To: {ride.destination} (Rider: {ride.riderName})</p>
+                    <p className="text-sm text-muted-foreground">From: {ride.origin} - Est. Earnings: ${ride.price || 'N/A'}</p>
+                  </div>
+                   <span className={`px-2 py-1 text-xs rounded-full ${ride.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    {ride.status.replace('_', ' ')}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </CardContent>
+      </Card>
+      <Card className="md:col-span-2">
+        <CardHeader>
+          <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-muted-foreground">Manage your payout preferences here.</p>
+          {/* Placeholder for payout settings */}
+          <div className="h-20 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2">Payout settings coming soon.</div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+
+  return (
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold">Welcome, {userData.displayName}!</h1>
+        <p className="text-muted-foreground">Here's your RideShare dashboard.</p>
+      </div>
+      
+      {userData.role === 'rider' ? <RiderView /> : <DriverView />}
+      
+      {!isFirebaseConfigured && 
+        <div className="mt-8">
+          <FirebaseNotConfiguredCard />
+        </div>
+      }
+    </div>
+  );
 }

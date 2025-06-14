@@ -1,52 +1,78 @@
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Zap, PlayCircle } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { MapPin, Users, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 
 export default function HomePage() {
   return (
     <div className="container mx-auto flex flex-col items-center justify-center h-full p-4 md:p-8">
-      <Card className="w-full max-w-2xl shadow-xl text-center border-primary/20">
-        <CardHeader>
-          <div className="flex justify-center mb-4">
-            <Zap className="h-16 w-16 text-primary animate-pulse" />
-          </div>
-          <CardTitle className="text-3xl md:text-4xl font-bold text-primary">
-            Welcome to Digital Dharma
-          </CardTitle>
-          <CardDescription className="text-lg text-muted-foreground mt-2">
-            Unlock ancient wisdom with an AI digital guru, guiding you through the teachings of the Yoga Sutras.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-8">
-          <div className="flex justify-center">
-            <Image
-              src="https://placehold.co/600x300.png"
-              alt="Digital persona visualization"
-              width={600}
-              height={300}
-              className="rounded-lg shadow-md border"
-              data-ai-hint="digital meditation matrix"
-              priority
-            />
-          </div>
-          <p className="text-muted-foreground px-4">
-            Engage in insightful dialogue, receive personalized guidance, and explore the depths of yogic philosophy in a serene, immersive environment.
-          </p>
-          <div className="flex flex-col items-center justify-center gap-4">
-            <Button asChild size="lg" className="w-full sm:w-auto bg-accent text-accent-foreground hover:bg-accent/90 transition-all duration-300 ease-in-out transform hover:scale-105">
-              <Link href="/session">
-                <PlayCircle className="mr-2 h-5 w-5" /> Start Session
-              </Link>
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Begin your journey towards mindfulness and tranquility.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="text-center mb-12">
+        <h1 className="text-4xl md:text-5xl font-bold text-primary mb-4">
+          Welcome to RideShare
+        </h1>
+        <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+          Your fast, reliable, and affordable way to get around the city. Join thousands of riders and drivers today!
+        </p>
+      </div>
+
+      <div className="w-full max-w-4xl mb-12">
+        <Image
+          src="https://placehold.co/800x400.png"
+          alt="City map with cars"
+          width={800}
+          height={400}
+          className="rounded-lg shadow-xl border object-cover"
+          data-ai-hint="city map transportation"
+          priority
+        />
+      </div>
+
+      <div className="grid md:grid-cols-3 gap-8 mb-12 text-center w-full max-w-5xl">
+        <Card>
+          <CardHeader>
+            <div className="flex justify-center mb-2">
+              <MapPin className="h-10 w-10 text-accent" />
+            </div>
+            <CardTitle>Convenient Rides</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CardDescription>Book a ride in minutes and get to your destination hassle-free.</CardDescription>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <div className="flex justify-center mb-2">
+              <Users className="h-10 w-10 text-accent" />
+            </div>
+            <CardTitle>Join Our Drivers</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CardDescription>Earn money on your schedule. Be your own boss.</CardDescription>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <div className="flex justify-center mb-2">
+              <ShieldCheck className="h-10 w-10 text-accent" />
+            </div>
+            <CardTitle>Safe & Secure</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CardDescription>Your safety is our priority. All rides are tracked and monitored.</CardDescription>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <Button asChild size="lg" className="w-full sm:w-auto">
+          <Link href="/login">Login</Link>
+        </Button>
+        <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
+          <Link href="/signup">Sign Up</Link>
+        </Button>
+      </div>
     </div>
   );
 }

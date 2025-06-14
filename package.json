@@ -1,9 +1,9 @@
 
 {
-  "name": "digital-dharma-app",
+  "name": "next-rideshare-app",
   "version": "0.1.0",
   "private": true,
-  "description": "An application for AI-driven dialogue and teachings based on Yoga Sutras, featuring a digital persona.",
+  "description": "A Next.js and Firebase powered ridesharing application.",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
