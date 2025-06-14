@@ -104,8 +104,8 @@ export default function DashboardPage() {
       }
       
       setIsLoadingUser(false);
-      setIsLoadingData(false); // Since no real data fetching for dummy
-      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clean up
+      setIsLoadingData(false); 
+      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); 
       return; 
     }
 
@@ -468,13 +468,18 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" /> Payment Method</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           {userData?.paymentMethod ? (
-            <p>{userData.paymentMethod}</p>
+            <p>Current: {userData.paymentMethod}</p>
           ) : (
             <p className="text-muted-foreground">No payment method on file.</p>
           )}
-          <div className="h-10 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2 text-sm">Payment settings coming soon.</div>
+          <div>
+            <Label htmlFor="new-payment" className="sr-only">New Payment Details</Label>
+            <Input id="new-payment" placeholder="Enter new card details (e.g., Visa **** 5678)" disabled />
+          </div>
+          <Button disabled className="w-full sm:w-auto">Update Payment Method</Button>
+          <p className="text-xs text-muted-foreground pt-1">Payment method updates are coming soon.</p>
         </CardContent>
       </Card>
     </div>
@@ -586,9 +591,14 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
         </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">Manage your payout preferences here.</p>
-          <div className="h-20 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2">Payout settings coming soon.</div>
+        <CardContent className="space-y-3">
+          <p className="text-muted-foreground">Current Payout: Bank Account ending in XXXX (Placeholder)</p>
+          <div>
+            <Label htmlFor="new-payout" className="sr-only">New Payout Details</Label>
+            <Input id="new-payout" placeholder="Enter new bank account or payment details" disabled />
+          </div>
+          <Button disabled className="w-full sm:w-auto">Update Payout Info</Button>
+          <p className="text-xs text-muted-foreground pt-1">Payout settings updates are coming soon.</p>
         </CardContent>
       </Card>
     </div>
@@ -608,5 +618,7 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
