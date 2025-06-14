@@ -310,24 +310,28 @@ export default function DashboardPage() {
 
   const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
     if (userData?.uid === 'dummy-admin-id') {
-      toast({ title: "Dummy Admin Action", description: `Simulated updating ride ${rideId} to ${newStatus}.`, variant: "default" });
-       if (activeDriverRide && activeDriverRide.id === rideId) {
-            if (newStatus === 'completed' || newStatus === 'cancelled') {
-                setDriverTripHistory(prev => [{...activeDriverRide, status: newStatus}, ...prev]);
-                setActiveDriverRide(null);
-            } else {
-                setActiveDriverRide({...activeDriverRide, status: newStatus});
-            }
-        } else if (activeRiderRides.find(r => r.id === rideId)) {
-             if (newStatus === 'cancelled') {
-                const rideToCancel = activeRiderRides.find(r => r.id === rideId);
-                if(rideToCancel) {
-                  setRiderRideHistory(prev => [{...rideToCancel, status: 'cancelled'}, ...prev]);
-                  setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
+        toast({ title: "Dummy Admin Action", description: `Simulated updating ride ${rideId} to ${newStatus}.`, variant: "default" });
+
+        if (userData.role === 'driver') {
+            if (activeDriverRide && activeDriverRide.id === rideId) {
+                if (newStatus === 'completed' || newStatus === 'cancelled') {
+                    setDriverTripHistory(prev => [{...activeDriverRide, status: newStatus}, ...prev]);
+                    setActiveDriverRide(null);
+                } else { // 'in_progress'
+                    setActiveDriverRide({...activeDriverRide, status: newStatus});
                 }
             }
+        } else if (userData.role === 'rider') {
+            const rideToUpdate = activeRiderRides.find(r => r.id === rideId);
+            if (rideToUpdate) {
+                if (newStatus === 'cancelled') {
+                    setRiderRideHistory(prev => [{...rideToUpdate, status: 'cancelled'}, ...prev]);
+                    setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
+                }
+                // Riders typically don't mark rides as 'in_progress' or 'completed' themselves in this model
+            }
         }
-      return;
+        return;
     }
     if (!db) return;
     setIsLoadingData(true);
