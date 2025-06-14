@@ -6,7 +6,7 @@ import type { Timestamp } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ListOrdered } from 'lucide-react';
+import { ListOrdered, Info } from 'lucide-react'; // Added Info icon
 import type { RideRequest } from '@/app/(app)/dashboard/page';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -38,6 +38,13 @@ export default function IncomingRideRequestsCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="min-h-[10rem]">
+        {activeDriverRide && isDriverOnline && (
+          <div className="mb-4 p-3 rounded-md border border-primary bg-primary/10 text-primary text-sm flex items-start">
+            <Info className="mr-2 h-4 w-4 flex-shrink-0 mt-0.5" />
+            <p>You currently have an active ride. Please complete or cancel it before accepting new requests.</p>
+          </div>
+        )}
+
         {(isLoading && isDriverOnline && incomingRideRequests.length === 0 && !isDummyAdmin) ? (
           <div className="space-y-3">
             {[...Array(1)].map((_, i) => (
@@ -60,7 +67,8 @@ export default function IncomingRideRequestsCard({
           <div className="h-full flex items-center justify-center text-muted-foreground">
             Go online to see requests.
           </div>
-        ) : !isLoading && isDriverOnline && incomingRideRequests.length === 0 ? (
+        ) : !isLoading && isDriverOnline && incomingRideRequests.length === 0 && !activeDriverRide ? (
+          // Show "No pending requests" only if there isn't an active ride message already explaining the situation
           <div className="h-full flex items-center justify-center text-muted-foreground">
             No pending requests.
           </div>
@@ -83,8 +91,8 @@ export default function IncomingRideRequestsCard({
                     <Button
                       size="sm"
                       onClick={() => handleAcceptRide(ride.id)}
-                      isLoading={isLoading}
-                      disabled={!!activeDriverRide}
+                      isLoading={isLoading && !!activeDriverRide} // Only show button loading if accepting a ride
+                      disabled={!!activeDriverRide || isLoading} // Disable if active ride or general loading
                     >
                       Accept Ride
                     </Button>
@@ -93,13 +101,18 @@ export default function IncomingRideRequestsCard({
               ))}
             </ScrollArea>
           ) : ( 
-            isDriverOnline && 
-            <div className="h-full flex items-center justify-center text-muted-foreground">
-              No pending requests.
-            </div>
+            // This case handles if driver is online, no incoming requests, but there *is* an active ride
+            // The message for active ride is already shown above. If there are no requests, it shows nothing more here.
+            // If no active ride and no requests, the "No pending requests" above handles it.
+            isDriverOnline && incomingRideRequests.length === 0 && activeDriverRide ? (
+              <div className="h-full flex items-center justify-center text-muted-foreground pt-4">
+                 (No other pending requests)
+              </div>
+            ) : null
           )
         )}
       </CardContent>
     </Card>
   );
 }
+
