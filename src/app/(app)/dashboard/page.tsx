@@ -18,6 +18,7 @@ import { ListOrdered, History, CarFront, ToggleRight, CheckCircle, XCircle, Cloc
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
+import ActiveRidesCard from '@/components/dashboard/ActiveRidesCard';
 
 interface UserData {
   uid: string;
@@ -211,7 +212,7 @@ export default function DashboardPage() {
         orderBy('createdAt', 'desc')
       );
       unsubscribers.push(onSnapshot(activeRidesQuery, (snapshot) => {
-        setActiveRiderRides(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+        setActiveRiderRides(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
       }, (error) => { console.error("Error fetching active rider rides:", error); toast({title: "Error", description: "Could not fetch active rides.", variant: "destructive"}); }));
 
       const historyRidesQuery = query(
@@ -221,7 +222,7 @@ export default function DashboardPage() {
         orderBy('createdAt', 'desc')
       );
       unsubscribers.push(onSnapshot(historyRidesQuery, (snapshot) => {
-        setRiderRideHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+        setRiderRideHistory(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
       }, (error) => { console.error("Error fetching rider history:", error); toast({title: "Error", description: "Could not fetch ride history.", variant: "destructive"}); }));
     } else if (userData.role === 'driver') {
       if (isDriverOnline) {
@@ -231,7 +232,7 @@ export default function DashboardPage() {
           orderBy('createdAt', 'asc')
         );
         unsubscribers.push(onSnapshot(requestsQuery, (snapshot) => {
-          setIncomingRideRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+          setIncomingRideRequests(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
         }, (error) => { console.error("Error fetching incoming requests:", error); toast({title: "Error", description: "Could not fetch incoming requests.", variant: "destructive"}); }));
       } else {
         setIncomingRideRequests([]);
@@ -257,7 +258,7 @@ export default function DashboardPage() {
         orderBy('createdAt', 'desc')
       );
       unsubscribers.push(onSnapshot(driverHistoryQuery, (snapshot) => {
-        setDriverTripHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
+        setDriverTripHistory(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
       }, (error) => { console.error("Error fetching driver history:", error); toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"}); }));
     }
     setIsLoadingData(false); 
@@ -544,53 +545,13 @@ export default function DashboardPage() {
         isLoading={isLoadingData}
       />
 
-      <Card className="md:col-span-1">
-        <CardHeader>
-          <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
-        </CardHeader>
-        <CardContent className="min-h-[10rem]">
-          {(isLoadingData && activeRiderRides.length === 0 && userData.uid !== 'dummy-admin-id') ? (
-            <div className="space-y-3">
-              {[...Array(1)].map((_, i) => (
-                <Card key={`active-skel-${i}`}>
-                  <CardHeader>
-                    <Skeleton className="h-5 w-3/4 mb-1" />
-                    <Skeleton className="h-4 w-1/2 mt-1 mb-1" />
-                    <Skeleton className="h-3 w-2/3 mt-1" />
-                  </CardHeader>
-                  <CardContent>
-                     <Skeleton className="h-3 w-1/3 mt-1 mb-1" />
-                    <Skeleton className="h-4 w-1/3" />
-                  </CardContent>
-                  <CardFooter>
-                    <Skeleton className="h-8 w-20" />
-                  </CardFooter>
-                </Card>
-              ))}
-            </div>
-          ) : !isLoadingData && activeRiderRides.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-muted-foreground">No active rides.</div>
-          ) : (
-            activeRiderRides.map(ride => (
-            <Card key={ride.id} className="mb-4">
-              <CardHeader>
-                <CardTitle className="text-base">To: {ride.destination}</CardTitle>
-                <CardDescription>
-                  From: {ride.origin} - Status: {ride.status.replace('_', ' ')} <br />
-                  Requested: {formatRideTimestamp(ride.createdAt)} <br/>
-                  Est. Price: ${ride.price || 'N/A'}
-                </CardDescription>
-              </CardHeader>
-              {ride.driverName && <CardContent><p className="text-sm">Driver: {ride.driverName}</p></CardContent>}
-              {(ride.status === 'pending' || ride.status === 'accepted' || ride.status === 'in_progress') && 
-                <CardFooter>
-                  <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')} isLoading={isLoadingData}>Cancel Request</Button>
-                </CardFooter>
-              }
-            </Card>
-          )))}
-        </CardContent>
-      </Card>
+      <ActiveRidesCard
+        activeRides={activeRiderRides}
+        isLoading={isLoadingData}
+        isDummyAdmin={userData.uid === 'dummy-admin-id'}
+        handleCancelRide={(rideId) => handleUpdateRideStatus(rideId, 'cancelled')}
+        formatRideTimestamp={formatRideTimestamp}
+      />
       
       <Card className="md:col-span-2">
         <CardHeader>
@@ -624,7 +585,7 @@ export default function DashboardPage() {
                   <div>
                     <p className="font-semibold">To: {ride.destination}</p>
                     <p className="text-sm text-muted-foreground">
-                      From: {ride.origin} - Est. Price: ${ride.price || 'N/A'} <br />
+                      From: {ride.origin} - Est. Price: ${ride.price ?? 'N/A'} <br />
                       Date: {formatRideTimestamp(ride.createdAt)}
                     </p>
                   </div>
@@ -733,7 +694,7 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm">
-                  Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price || 'N/A'} <br />
+                  Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price ?? 'N/A'} <br />
                   Requested: {formatRideTimestamp(ride.createdAt)}
                 </p>
               </CardContent>
@@ -750,7 +711,7 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
             <CardDescription>
-              Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}. Price: ${activeDriverRide.price || 'N/A'} <br />
+              Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}. Price: ${activeDriverRide.price ?? 'N/A'} <br />
               Requested: {formatRideTimestamp(activeDriverRide.createdAt)}
             </CardDescription>
           </CardHeader>
@@ -849,7 +810,7 @@ export default function DashboardPage() {
                   <div>
                     <p className="font-semibold">To: {ride.destination} (Rider: {ride.riderName})</p>
                     <p className="text-sm text-muted-foreground">
-                      From: {ride.origin} - Est. Earnings: ${ride.price || 'N/A'} <br />
+                      From: {ride.origin} - Est. Earnings: ${ride.price ?? 'N/A'} <br />
                       Date: {formatRideTimestamp(ride.createdAt)}
                     </p>
                   </div>
