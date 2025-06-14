@@ -25,6 +25,11 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+// --- START DEVELOPMENT ONLY DUMMY ADMIN ---
+const DUMMY_ADMIN_EMAIL = 'admin@example.com';
+const DUMMY_ADMIN_PASSWORD = 'adminpassword';
+// --- END DEVELOPMENT ONLY DUMMY ADMIN ---
+
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -44,16 +49,30 @@ export default function LoginPage() {
   });
 
   const onSubmit: SubmitHandler<LoginFormValues> = async (data) => {
+    setIsLoading(true);
+
+    // --- START DEVELOPMENT ONLY DUMMY ADMIN ---
+    if (data.email === DUMMY_ADMIN_EMAIL && data.password === DUMMY_ADMIN_PASSWORD) {
+      toast({
+        title: 'Dummy Admin Login Successful',
+        description: "Welcome, Admin! (DEV MODE)",
+      });
+      router.push('/dashboard');
+      setIsLoading(false);
+      return;
+    }
+    // --- END DEVELOPMENT ONLY DUMMY ADMIN ---
+
     if (!clientMounted || !isFirebaseConfigured || !auth) {
       toast({
         title: 'Configuration Error',
         description: 'Firebase is not configured or client not ready. Cannot process login.',
         variant: 'destructive',
       });
+      setIsLoading(false);
       return;
     }
 
-    setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, data.email, data.password);
       toast({
@@ -67,8 +86,9 @@ export default function LoginPage() {
       if (error.code) {
         switch (error.code) {
           case 'auth/invalid-api-key':
-          case 'auth/api-key-not-valid': // Catching the specific logged error as well
-            errorMessage = 'Firebase API Key is not valid. Please check your environment configuration (.env.local).';
+          case 'auth/api-key-not-valid':
+          case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.': // Matching the specific error log
+            errorMessage = 'Firebase API Key is not valid. Please check your environment configuration (.env.local) or Firebase project settings.';
             break;
           case 'auth/invalid-credential':
             errorMessage = 'Invalid email or password. Please check your credentials.';
@@ -122,7 +142,7 @@ export default function LoginPage() {
     );
   }
 
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured && !(DUMMY_ADMIN_EMAIL && DUMMY_ADMIN_PASSWORD)) { // Allow dummy login even if firebase is not configured
     return (
       <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
         <FirebaseNotConfiguredCard featureName="Login" />
@@ -167,7 +187,7 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading || !clientMounted || !isFirebaseConfigured}>
+              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading || (!clientMounted && !(DUMMY_ADMIN_EMAIL && DUMMY_ADMIN_PASSWORD))}>
                 Login
               </Button>
             </form>
