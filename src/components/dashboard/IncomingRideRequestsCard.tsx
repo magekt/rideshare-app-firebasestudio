@@ -91,8 +91,8 @@ export default function IncomingRideRequestsCard({
                     <Button
                       size="sm"
                       onClick={() => handleAcceptRide(ride.id)}
-                      isLoading={isLoading && !!activeDriverRide} // Only show button loading if accepting a ride
-                      disabled={!!activeDriverRide || isLoading} // Disable if active ride or general loading
+                      isLoading={isLoading} 
+                      disabled={!!activeDriverRide || isLoading} 
                     >
                       Accept Ride
                     </Button>
@@ -115,4 +115,3 @@ export default function IncomingRideRequestsCard({
     </Card>
   );
 }
-
