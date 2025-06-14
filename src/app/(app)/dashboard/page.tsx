@@ -169,10 +169,10 @@ export default function DashboardPage() {
     } else if (clientMounted && localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) {
         console.warn("Dummy admin key found in localStorage, but required dev constants (emails/password) are missing or undefined. Clearing dummy admin state and redirecting to login.");
         localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
-        if (!isFirebaseConfigured || !auth) {
-            router.push('/login');
-        } else {
+        if (isFirebaseConfigured && auth) {
             auth.signOut().finally(() => router.push('/login'));
+        } else {
+            router.push('/login');
         }
         setIsLoadingUser(false);
         setIsLoadingData(false);
