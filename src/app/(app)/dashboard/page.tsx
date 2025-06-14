@@ -71,6 +71,8 @@ export default function DashboardPage() {
   const [incomingRideRequests, setIncomingRideRequests] = React.useState<RideRequest[]>([]);
   const [activeDriverRide, setActiveDriverRide] = React.useState<RideRequest | null>(null);
   const [driverTripHistory, setDriverTripHistory] = React.useState<RideRequest[]>([]);
+  const [vehicleInput, setVehicleInput] = React.useState('');
+
 
   React.useEffect(() => {
     setClientMounted(true);
@@ -94,6 +96,10 @@ export default function DashboardPage() {
         paymentMethod: role === 'rider' ? 'Visa **** 1234' : undefined,
       };
       setUserData(mockUserData);
+      if (role === 'driver' && mockUserData.vehicleDetails) {
+        setVehicleInput(mockUserData.vehicleDetails);
+      }
+
 
       const mockFirebaseUser = {
           uid: 'dummy-admin-id',
@@ -151,6 +157,9 @@ export default function DashboardPage() {
             setUserData(fetchedUserData);
             if (fetchedUserData.role === 'driver') {
               setIsDriverOnline(fetchedUserData.isOnline || false);
+              if (fetchedUserData.vehicleDetails) {
+                setVehicleInput(fetchedUserData.vehicleDetails);
+              }
             }
           } else {
             toast({ title: "Error", description: "User data not found.", variant: "destructive" });
@@ -311,8 +320,9 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error requesting ride: ", error);
       toast({ title: "Request Failed", description: "Could not request ride. Please try again.", variant: "destructive" });
+    } finally {
+      setIsLoadingData(false);
     }
-    setIsLoadingData(false);
   };
 
   const handleToggleOnlineStatus = async (online: boolean) => {
@@ -340,8 +350,9 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error updating status: ", error);
       toast({ title: "Status Update Failed", variant: "destructive" });
+    } finally {
+      setIsLoadingData(false);
     }
-    setIsLoadingData(false);
   };
 
   const handleAcceptRide = async (rideId: string) => {
@@ -372,8 +383,9 @@ export default function DashboardPage() {
      } catch (error) {
        console.error("Error accepting ride: ", error);
        toast({ title: "Accept Failed", variant: "destructive" });
+     } finally {
+      setIsLoadingData(false);
      }
-     setIsLoadingData(false);
   };
 
   const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
@@ -414,9 +426,37 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Error updating ride status: ", error);
       toast({ title: "Update Failed", variant: "destructive" });
+    } finally {
+      setIsLoadingData(false);
     }
-    setIsLoadingData(false);
   };
+  
+  const handleUpdateVehicleDetails = async () => {
+    if (userData?.uid === 'dummy-admin-id') {
+      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
+      toast({ title: "Dummy Admin Action", description: "Vehicle details updated locally (simulated).", variant: "default" });
+      return;
+    }
+
+    if (!db || !firebaseUser) {
+      toast({ title: "Error", description: "Cannot update vehicle details. User or database not available.", variant: "destructive" });
+      return;
+    }
+
+    setIsLoadingData(true);
+    const userDocRef = doc(db, 'users', firebaseUser.uid);
+    try {
+      await updateDoc(userDocRef, { vehicleDetails: vehicleInput });
+      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
+      toast({ title: "Vehicle Details Updated", description: "Your vehicle information has been saved." });
+    } catch (error) {
+      console.error("Error updating vehicle details:", error);
+      toast({ title: "Update Failed", description: "Could not update vehicle details. Please try again.", variant: "destructive" });
+    } finally {
+      setIsLoadingData(false);
+    }
+  };
+
 
   const renderPageSkeletons = () => (
     <div className="container mx-auto p-4 md:p-8">
@@ -695,31 +735,41 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> My Vehicle Details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {(isLoadingData && !userData?.vehicleDetails && userData.uid !== 'dummy-admin-id') ? (
+          {isLoadingData && !userData?.vehicleDetails && userData.uid !== 'dummy-admin-id' && !vehicleInput ? (
             <>
               <Skeleton className="h-5 w-3/4 mb-3" /> 
               <Skeleton className="h-10 w-full mb-2" />
               <Skeleton className="h-10 w-1/3" />
-              <Skeleton className="h-4 w-1/2 mt-1" />
             </>
-          ) : !isLoadingData && userData?.vehicleDetails ? (
+          ) : userData?.vehicleDetails && !vehicleInput && !isLoadingData ? ( 
              <p className="mb-2">Current: {userData.vehicleDetails}</p>
-          ): (
-            !isLoadingData && userData?.uid !== 'dummy-admin-id' && <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
+          ) : ( 
+            (userData?.uid !== 'dummy-admin-id' && !userData?.vehicleDetails && !isLoadingData) && <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
           )}
-          {((!isLoadingData && userData.uid !== 'dummy-admin-id') || (userData.uid === 'dummy-admin-id' && !userData?.vehicleDetails)) && (
+           {(userData?.uid === 'dummy-admin-id' && !userData?.vehicleDetails && !isLoadingData) && (
              <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
           )}
-          {((!isLoadingData && userData.uid !== 'dummy-admin-id') || (userData.uid === 'dummy-admin-id')) && (
-            <>
-              <div>
-                <Label htmlFor="new-vehicle" className="sr-only">New Vehicle Details</Label>
-                <Input id="new-vehicle" placeholder="e.g., Toyota Camry - Red - XYZ123" disabled />
-              </div>
-              <Button disabled className="w-full sm:w-auto">Update Vehicle Details</Button>
-              <p className="text-xs text-muted-foreground pt-1">Vehicle detail updates are coming soon.</p>
-            </>
-          )}
+           {userData?.vehicleDetails && vehicleInput && !isLoadingData && (
+            <p className="mb-2 text-sm text-muted-foreground">Current: {userData.vehicleDetails}</p>
+           )}
+          
+          <div>
+            <Label htmlFor="vehicle-details-input">Vehicle Information</Label>
+            <Input 
+              id="vehicle-details-input" 
+              placeholder="e.g., Toyota Camry - Red - XYZ123" 
+              value={vehicleInput}
+              onChange={(e) => setVehicleInput(e.target.value)}
+              disabled={isLoadingData}
+            />
+          </div>
+          <Button 
+            onClick={handleUpdateVehicleDetails} 
+            className="w-full sm:w-auto"
+            isLoading={isLoadingData}
+          >
+            Update Vehicle Details
+          </Button>
         </CardContent>
       </Card>
 
@@ -817,3 +867,6 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+
+    
