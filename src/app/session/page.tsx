@@ -65,17 +65,24 @@ export default function SessionPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="aspect-video bg-muted/50 rounded-lg flex items-center justify-center border border-dashed border-primary/30">
-            {/* Placeholder for 3D Persona Visualization */}
-            <Image
-              src="https://placehold.co/600x338.png"
-              alt="Digital persona visualization placeholder"
-              width={600}
-              height={338}
-              className="rounded-md object-cover"
-              data-ai-hint="matrix code meditation"
-              priority
-            />
+          <div className="aspect-video bg-muted/50 rounded-lg flex flex-col items-center justify-center border border-dashed border-primary/30 p-4 text-center relative">
+            {isLoading ? (
+              <>
+                <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+                <p className="text-2xl font-semibold text-primary mb-2">The Guru is contemplating...</p>
+                <p className="text-sm text-muted-foreground">Please wait for a moment of clarity.</p>
+              </>
+            ) : (
+              <Image
+                src="https://placehold.co/600x338.png"
+                alt="Digital persona visualization placeholder"
+                width={600}
+                height={338}
+                className="rounded-md object-cover"
+                data-ai-hint="matrix code meditation"
+                priority
+              />
+            )}
           </div>
 
           <form onSubmit={handleSubmitQuery} className="space-y-4">
@@ -95,13 +102,6 @@ export default function SessionPage() {
               Submit to the Guru
             </Button>
           </form>
-
-          {isLoading && (
-            <div className="mt-6 flex flex-col items-center justify-center text-muted-foreground">
-              <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
-              <p>The Guru is contemplating...</p>
-            </div>
-          )}
           
           {error && !isLoading && (
             <Card className="mt-6 bg-destructive/10 border-destructive/50 text-destructive">
@@ -136,3 +136,4 @@ export default function SessionPage() {
     </div>
   );
 }
+
