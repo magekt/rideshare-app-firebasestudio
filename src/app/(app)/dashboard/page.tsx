@@ -120,7 +120,11 @@ export default function DashboardPage() {
           uid: 'dummy-admin-id',
           email: dummyEmail,
           displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
-          emailVerified: true, isAnonymous: false, metadata: {},
+          emailVerified: true, isAnonymous: false, 
+          metadata: {
+            creationTime: new Date().toISOString(),
+            lastSignInTime: new Date().toISOString(),
+          },
           providerData: [], providerId: 'password', refreshToken: '', tenantId: null,
           delete: async () => {}, getIdToken: async () => 'dummy-token',
           getIdTokenResult: async () => ({ token: 'dummy-token' } as any),
@@ -319,7 +323,7 @@ export default function DashboardPage() {
     });
 
     return () => unsubscribers.forEach(unsub => unsub());
-  }, [clientMounted, firebaseUser, userData, isDriverOnline]);
+  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]);
 
 
   const handleRequestRide = async () => {
@@ -805,3 +809,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
