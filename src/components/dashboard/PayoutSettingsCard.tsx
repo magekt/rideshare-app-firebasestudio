@@ -26,7 +26,7 @@ export default function PayoutSettingsCard({
   isLoading,
   isDummyAdmin,
 }: PayoutSettingsCardProps) {
-  const showSkeletons = isLoading && !currentPayoutDetails && !payoutSettingsInput && !isDummyAdmin;
+  const showSkeletons = isLoading && !isDummyAdmin;
 
   return (
     <Card className="md:col-span-2">
@@ -46,7 +46,7 @@ export default function PayoutSettingsCard({
           <>
             {currentPayoutDetails ? (
               <p className="mb-2">Current: {currentPayoutDetails}</p>
-            ) : !isLoading ? (
+            ) : !isLoading ? ( // Show "No payout settings" only if not loading and no details exist
               <p className="text-muted-foreground mb-2">No payout settings on file.</p>
             ) : null}
             
@@ -59,13 +59,14 @@ export default function PayoutSettingsCard({
                 placeholder="e.g., Bank Name, Account Type ****1234" 
                 value={payoutSettingsInput}
                 onChange={(e) => setPayoutSettingsInput(e.target.value)}
-                disabled={isLoading}
+                disabled={isLoading} // Disable input if overall data is loading
               />
             </div>
             <Button 
               onClick={handleUpdatePayoutSettings} 
               className="w-full sm:w-auto"
-              isLoading={isLoading}
+              isLoading={isLoading && !payoutSettingsInput && !currentPayoutDetails} // Button's own loading more tied to action or initial empty state load
+              disabled={isLoading} // Disable button if overall data is loading
             >
               {currentPayoutDetails ? "Update Payout Settings" : "Save Payout Settings"}
             </Button>

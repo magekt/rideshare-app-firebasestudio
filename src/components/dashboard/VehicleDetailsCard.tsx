@@ -26,7 +26,7 @@ export default function VehicleDetailsCard({
   isLoading,
   isDummyAdmin,
 }: VehicleDetailsCardProps) {
-  const showSkeletons = isLoading && !currentVehicleDetails && !vehicleInput && !isDummyAdmin;
+  const showSkeletons = isLoading && !isDummyAdmin;
 
   return (
     <Card className="md:col-span-2">
@@ -46,7 +46,7 @@ export default function VehicleDetailsCard({
           <>
             {currentVehicleDetails ? (
               <p className="mb-2">Current: {currentVehicleDetails}</p>
-            ) : !isLoading ? (
+            ) : !isLoading ? ( // Show "No vehicle details" only if not loading and no details exist
               <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
             ) : null}
             
@@ -59,13 +59,14 @@ export default function VehicleDetailsCard({
                 placeholder="e.g., Toyota Camry - Red - XYZ123" 
                 value={vehicleInput}
                 onChange={(e) => setVehicleInput(e.target.value)}
-                disabled={isLoading}
+                disabled={isLoading} // Disable input if overall data is loading
               />
             </div>
             <Button 
               onClick={handleUpdateVehicleDetails} 
               className="w-full sm:w-auto"
-              isLoading={isLoading}
+              isLoading={isLoading && !vehicleInput && !currentVehicleDetails} // Button's own loading more tied to action or initial empty state load
+              disabled={isLoading} // Disable button if overall data is loading
             >
               {currentVehicleDetails ? "Update Vehicle Details" : "Save Vehicle Details"}
             </Button>

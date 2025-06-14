@@ -26,7 +26,7 @@ export default function PaymentMethodCard({
   isLoading,
   isDummyAdmin,
 }: PaymentMethodCardProps) {
-  const showSkeletons = isLoading && !currentPaymentMethod && !paymentMethodInput && !isDummyAdmin;
+  const showSkeletons = isLoading && !isDummyAdmin;
 
   return (
     <Card className="md:col-span-2">
@@ -46,7 +46,7 @@ export default function PaymentMethodCard({
           <>
             {currentPaymentMethod ? (
               <p className="mb-2">Current: {currentPaymentMethod}</p>
-            ) : !isLoading ? (
+            ) : !isLoading ? ( // Show "No payment method" only if not loading and no method exists
               <p className="text-muted-foreground mb-2">No payment method on file.</p>
             ) : null}
             
@@ -59,13 +59,14 @@ export default function PaymentMethodCard({
                 placeholder="e.g., Visa ending in 1234" 
                 value={paymentMethodInput}
                 onChange={(e) => setPaymentMethodInput(e.target.value)}
-                disabled={isLoading}
+                disabled={isLoading} // Disable input if overall data is loading
               />
             </div>
             <Button 
               onClick={handleUpdatePaymentMethod} 
               className="w-full sm:w-auto"
-              isLoading={isLoading}
+              isLoading={isLoading && !paymentMethodInput && !currentPaymentMethod} // Button's own loading more tied to action or initial empty state load
+              disabled={isLoading} // Disable button if overall data is loading
             >
               {currentPaymentMethod ? "Update Payment Method" : "Save Payment Method"}
             </Button>
