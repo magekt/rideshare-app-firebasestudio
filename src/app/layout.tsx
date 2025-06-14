@@ -4,8 +4,7 @@ import { GeistSans } from 'geist/font/sans';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import Link from 'next/link';
-import { Sparkles } from 'lucide-react'; // Changed icon for Digital Dharma
-import AuthLinks from '@/components/AuthLinks';
+import { Sparkles } from 'lucide-react';
 
 const geistSans = GeistSans;
 
@@ -30,7 +29,7 @@ export default function RootLayout({
                 Digital Dharma
               </span>
             </Link>
-            <AuthLinks />
+            {/* AuthLinks removed as user authentication is not a core feature of Digital Dharma v1 */}
           </div>
         </header>
         <main className="flex-1">
