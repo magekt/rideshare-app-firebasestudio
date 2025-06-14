@@ -8,68 +8,68 @@ body {
 
 @layer base {
   :root {
-    --background: 220 20% 96%; /* Light Cool Gray */
-    --foreground: 220 10% 20%; /* Dark Cool Gray */
+    --background: 60 56% 91%; /* Off-White #F5F5DC */
+    --foreground: 45 15% 20%; /* Dark Warm Gray */
 
-    --muted: 220 15% 88%;
-    --muted-foreground: 220 10% 45%;
+    --muted: 60 30% 85%; /* Lighter, muted off-white */
+    --muted-foreground: 45 15% 45%; /* Mid-tone warm gray */
 
-    --popover: 220 20% 98%; /* Slightly lighter than background for popovers */
-    --popover-foreground: 220 10% 20%;
+    --popover: 60 50% 95%; /* Very light off-white, almost white */
+    --popover-foreground: 45 15% 20%; /* Dark Warm Gray */
 
-    --card: 220 20% 100%; /* White for cards */
-    --card-foreground: 220 10% 20%;
+    --card: 45 40% 93%; /* Light Goldish Off-White */
+    --card-foreground: 45 15% 20%; /* Dark Warm Gray */
 
-    --border: 220 15% 80%;
-    --input: 220 15% 90%;
+    --border: 45 30% 80%; /* Soft Goldish Gray */
+    --input: 45 35% 85%; /* Lighter Goldish Gray */
 
-    --primary: 210 90% 50%; /* Bright Blue */
-    --primary-foreground: 0 0% 100%; /* White */
+    --primary: 45 33% 63%; /* Muted Gold #C2B280 */
+    --primary-foreground: 45 25% 15%; /* Dark Warm Brown/Gold */
 
-    --secondary: 210 80% 75%; /* Lighter Blue */
-    --secondary-foreground: 210 10% 20%;
+    --secondary: 45 30% 75%; /* Lighter Muted Gold */
+    --secondary-foreground: 45 25% 15%; /* Dark Warm Brown/Gold */
 
-    --accent: 150 70% 45%; /* Green for positive actions/status */
-    --accent-foreground: 0 0% 100%; /* White */
+    --accent: 320 45% 30%; /* Deep Purple #702963 */
+    --accent-foreground: 45 50% 90%; /* Light Gold/Cream */
 
     --destructive: 0 70% 50%; /* Red for destructive actions */
     --destructive-foreground: 0 0% 100%; /* White */
 
-    --ring: 210 90% 60%; /* Slightly lighter blue for rings */
+    --ring: 45 33% 70%; /* Slightly lighter Muted Gold for rings */
 
     --radius: 0.5rem;
     --header-height: 4rem; /* 64px */
   }
 
   .dark {
-    --background: 220 15% 10%; /* Very Dark Cool Gray */
-    --foreground: 220 10% 90%; /* Light Gray */
+    --background: 320 10% 12%; /* Very Dark Desaturated Purple */
+    --foreground: 60 40% 85%; /* Light Off-White/Cream */
 
-    --muted: 220 10% 20%;
-    --muted-foreground: 220 10% 65%;
+    --muted: 320 10% 20%; /* Darker muted purple-gray */
+    --muted-foreground: 60 30% 70%; /* Lighter muted cream */
 
-    --popover: 220 15% 12%;
-    --popover-foreground: 220 10% 90%;
+    --popover: 320 10% 15%; /* Slightly lighter than dark background */
+    --popover-foreground: 60 40% 85%; /* Light Off-White/Cream */
 
-    --card: 220 15% 15%;
-    --card-foreground: 220 10% 90%;
+    --card: 320 10% 18%; /* Slightly lighter than dark background for cards */
+    --card-foreground: 60 40% 85%; /* Light Off-White/Cream */
 
-    --border: 220 10% 25%;
-    --input: 220 10% 22%;
+    --border: 320 10% 28%; /* Muted dark purple-gray border */
+    --input: 320 10% 25%; /* Muted dark purple-gray input */
 
-    --primary: 210 80% 55%; /* Slightly adjusted Bright Blue for dark mode */
-    --primary-foreground: 0 0% 100%;
+    --primary: 45 40% 58%; /* Muted Gold, slightly brighter for dark mode */
+    --primary-foreground: 45 25% 15%; /* Dark Warm Brown/Gold */
 
-    --secondary: 210 70% 40%; /* Darker Lighter Blue */
-    --secondary-foreground: 220 10% 90%;
+    --secondary: 45 35% 45%; /* Darker Muted Gold */
+    --secondary-foreground: 60 40% 85%; /* Light Off-White/Cream */
 
-    --accent: 150 60% 50%; /* Adjusted Green */
-    --accent-foreground: 0 0% 100%;
+    --accent: 320 50% 50%; /* Deep Purple, slightly brighter/more saturated */
+    --accent-foreground: 45 50% 90%; /* Light Gold/Cream */
 
     --destructive: 0 60% 55%; /* Adjusted Red */
-    --destructive-foreground: 0 0% 100%;
+    --destructive-foreground: 0 0% 100%; /* White */
 
-    --ring: 210 80% 65%;
+    --ring: 45 40% 65%; /* Brighter Muted Gold for rings */
   }
 }
 
