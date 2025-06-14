@@ -1,3 +1,5 @@
-// This file is intentionally left blank as it has been removed.
-// The dashboard functionality was part of the previous rideshare application
-// and is not a core feature of the Digital Dharma application.
+// This page is not part of Digital Dharma.
+// Providing a minimal component to prevent build/runtime errors if accessed.
+export default function DashboardPage() {
+  return null;
+}
