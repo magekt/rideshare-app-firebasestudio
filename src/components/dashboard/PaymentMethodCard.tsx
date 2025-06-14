@@ -46,12 +46,11 @@ export default function PaymentMethodCard({
           </>
         ) : (
           <>
-            {currentPaymentMethod && !isLoading ? (
+            {currentPaymentMethod ? (
               <p className="mb-2">Current: {currentPaymentMethod}</p>
-            ) : !isLoading && !currentPaymentMethod ? ( 
+            ) : (
               <p className="text-muted-foreground mb-2">No payment method on file.</p>
-            ) : null}
-             {isLoading && !isDummyAdmin && currentPaymentMethod && <Skeleton className="h-5 w-1/2 mb-3" /> }
+            )}
             
             <div>
               <Label htmlFor="payment-method-input">
@@ -79,4 +78,3 @@ export default function PaymentMethodCard({
     </Card>
   );
 }
-

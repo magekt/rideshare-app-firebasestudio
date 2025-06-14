@@ -46,12 +46,11 @@ export default function PayoutSettingsCard({
           </>
         ) : (
           <>
-            {currentPayoutDetails && !isLoading ? (
+            {currentPayoutDetails ? (
               <p className="mb-2">Current: {currentPayoutDetails}</p>
-            ) : !isLoading && !currentPayoutDetails ? ( 
+            ) : ( 
               <p className="text-muted-foreground mb-2">No payout settings on file.</p>
-            ) : null}
-            {isLoading && !isDummyAdmin && currentPayoutDetails && <Skeleton className="h-5 w-1/2 mb-3" />}
+            )}
             
             <div>
               <Label htmlFor="payout-settings-input">
@@ -79,4 +78,3 @@ export default function PayoutSettingsCard({
     </Card>
   );
 }
-

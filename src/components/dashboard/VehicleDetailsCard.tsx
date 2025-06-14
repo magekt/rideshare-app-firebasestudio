@@ -46,12 +46,11 @@ export default function VehicleDetailsCard({
           </>
         ) : (
           <>
-            {currentVehicleDetails && !isLoading ? (
+            {currentVehicleDetails ? (
               <p className="mb-2">Current: {currentVehicleDetails}</p>
-            ) : !isLoading && !currentVehicleDetails ? ( 
+            ) : (
               <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
-            ) : null}
-            {isLoading && !isDummyAdmin && currentVehicleDetails && <Skeleton className="h-5 w-3/4 mb-3" />}
+            )}
             
             <div>
               <Label htmlFor="vehicle-details-input">
@@ -79,4 +78,3 @@ export default function VehicleDetailsCard({
     </Card>
   );
 }
-
