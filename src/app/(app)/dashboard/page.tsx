@@ -14,7 +14,7 @@ import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
-import { Car, User, MapPin, DollarSign, Briefcase, ListOrdered, History, CarFront, ToggleRight, CheckCircle, XCircle, Clock, Route, CreditCard, Banknote, AlertTriangle } from 'lucide-react';
+import { Car, ListOrdered, History, CarFront, ToggleRight, CheckCircle, XCircle, Clock, CreditCard, Banknote } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 interface UserData {
@@ -101,13 +101,16 @@ export default function DashboardPage() {
       
       if (role === 'driver') {
         setIsDriverOnline(mockUserData.isOnline || false);
-        // Pre-populate some dummy incoming requests for dummy driver
         setIncomingRideRequests([
             { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15 },
             { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(), price: 25 },
         ]);
+        setActiveDriverRide(null); // Ensure no active ride initially for dummy driver
+        setDriverTripHistory([
+             { id: 'dummy-history-trip-1', riderId: 'rider-dummy-c', riderName: 'Dummy Rider C', origin: 'Driver Old Pickup', destination: 'Driver Old Dropoff', rideType: 'standard', status: 'completed', driverId: 'dummy-admin-id', driverName: 'Dummy Admin (Driver)', createdAt: new Date(Date.now() - 172800000), price: 22 },
+        ]);
+
       } else if (role === 'rider') {
-        // Pre-populate some dummy active rides for dummy rider
         setActiveRiderRides([
             { id: 'dummy-active-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'My Home', destination: 'Work', rideType: 'standard', status: 'accepted', driverId: 'driver-dummy-x', driverName: 'Driver X', createdAt: new Date(), price: 18 },
         ]);
@@ -230,6 +233,12 @@ export default function DashboardPage() {
   const handleRequestRide = async () => {
     if (userData?.uid === 'dummy-admin-id') {
       toast({ title: "Dummy Admin Action", description: "Ride request simulated (no actual Firebase call).", variant: "default" });
+      let estimatedPrice;
+      switch (rideType) {
+        case 'xl': estimatedPrice = Math.floor(Math.random() * 20) + 20; break;
+        case 'premium': estimatedPrice = Math.floor(Math.random() * 30) + 30; break;
+        default: estimatedPrice = Math.floor(Math.random() * 15) + 10; break;
+      }
       const newRide: RideRequest = {
         id: `dummy-ride-${Date.now()}`,
         riderId: 'dummy-admin-id',
@@ -239,7 +248,7 @@ export default function DashboardPage() {
         rideType,
         status: 'pending',
         createdAt: new Date(),
-        price: Math.floor(Math.random() * 15) + 10,
+        price: estimatedPrice,
       };
       setActiveRiderRides(prev => [newRide, ...prev]);
       setOrigin(''); setDestination('');
@@ -310,7 +319,7 @@ export default function DashboardPage() {
      if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
         toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
         const requestToMove = incomingRideRequests.find(r => r.id === rideId);
-        if(requestToMove && !activeDriverRide) { // Only accept if no active ride
+        if(requestToMove && !activeDriverRide) { 
             setActiveDriverRide({...requestToMove, status: 'accepted', driverId: 'dummy-admin-id', driverName: userData.displayName});
             setIncomingRideRequests(prev => prev.filter(r => r.id !== rideId));
         } else if (activeDriverRide) {
@@ -345,7 +354,7 @@ export default function DashboardPage() {
                 if (newStatus === 'completed' || newStatus === 'cancelled') {
                     setDriverTripHistory(prev => [updatedRide, ...prev]);
                     setActiveDriverRide(null);
-                } else { // 'in_progress'
+                } else { 
                     setActiveDriverRide(updatedRide);
                 }
             }
@@ -354,12 +363,10 @@ export default function DashboardPage() {
             if (rideToUpdateIndex !== -1) {
                 const rideToUpdate = activeRiderRides[rideToUpdateIndex];
                  const updatedRide = {...rideToUpdate, status: newStatus};
-                if (newStatus === 'cancelled') { // Rider can only cancel
+                if (newStatus === 'cancelled') { 
                     setRiderRideHistory(prev => [updatedRide, ...prev]);
                     setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
                 } else {
-                    // Update status in activeRiderRides if it's not a cancellation
-                    // This path is less likely for riders but good for robust state management
                     const newActiveRides = [...activeRiderRides];
                     newActiveRides[rideToUpdateIndex] = updatedRide;
                     setActiveRiderRides(newActiveRides);
@@ -460,26 +467,22 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />My Active Rides</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && (
+          {isLoadingData && activeRiderRides.length === 0 && (
             <div className="space-y-3">
-              <Card>
-                <CardHeader>
-                  <Skeleton className="h-5 w-3/4" />
-                  <Skeleton className="h-4 w-1/2 mt-1" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-4 w-1/3" />
-                </CardContent>
-              </Card>
-               <Card>
-                <CardHeader>
-                  <Skeleton className="h-5 w-2/3" />
-                  <Skeleton className="h-4 w-1/3 mt-1" />
-                </CardHeader>
-                 <CardContent>
-                  <Skeleton className="h-4 w-1/4" />
-                </CardContent>
-              </Card>
+              {[...Array(1)].map((_, i) => (
+                <Card key={`active-skel-${i}`}>
+                  <CardHeader>
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-4 w-1/2 mt-1" />
+                  </CardHeader>
+                  <CardContent>
+                    <Skeleton className="h-4 w-1/3" />
+                  </CardContent>
+                  <CardFooter>
+                    <Skeleton className="h-8 w-20" />
+                  </CardFooter>
+                </Card>
+              ))}
             </div>
           )}
           {!isLoadingData && activeRiderRides.length === 0 && <div className="h-full flex items-center justify-center text-muted-foreground">No active rides.</div>}
@@ -505,10 +508,10 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />My Ride History</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && (
+          {isLoadingData && riderRideHistory.length === 0 && (
             <div className="space-y-2">
               {[...Array(2)].map((_, i) => (
-                <Card key={i}>
+                <Card key={`history-skel-${i}`}>
                   <CardContent className="pt-4">
                     <div className="flex justify-between items-center">
                       <div>
@@ -545,7 +548,7 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" /> Payment Method</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {isLoadingData && (
+          {(isLoadingData && !userData?.paymentMethod) && (
             <>
              <Skeleton className="h-5 w-1/2 mb-3" />
              <Skeleton className="h-10 w-full mb-2" />
@@ -593,20 +596,22 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && isDriverOnline && (
+          {isLoadingData && isDriverOnline && incomingRideRequests.length === 0 && (
              <div className="space-y-3">
-              <Card>
-                <CardHeader>
-                  <Skeleton className="h-5 w-3/4" />
-                  <Skeleton className="h-4 w-full mt-1" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-4 w-1/2" />
-                </CardContent>
-                <CardFooter>
-                  <Skeleton className="h-8 w-24" />
-                </CardFooter>
-              </Card>
+              {[...Array(1)].map((_, i) => (
+                <Card key={`incoming-skel-${i}`}>
+                  <CardHeader>
+                    <Skeleton className="h-5 w-3/4" />
+                    <Skeleton className="h-4 w-full mt-1" />
+                  </CardHeader>
+                  <CardContent>
+                    <Skeleton className="h-4 w-1/2" />
+                  </CardContent>
+                  <CardFooter>
+                    <Skeleton className="h-8 w-24" />
+                  </CardFooter>
+                </Card>
+                ))}
             </div>
           )}
           {!isLoadingData && !isDriverOnline && <div className="h-full flex items-center justify-center text-muted-foreground">Go online to see requests.</div>}
@@ -657,7 +662,7 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> My Vehicle Details</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {isLoadingData && (
+          {(isLoadingData && !userData?.vehicleDetails) && (
             <>
               <Skeleton className="h-5 w-3/4 mb-3" /> 
               <Skeleton className="h-10 w-full mb-2" />
@@ -688,10 +693,10 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><History className="mr-2 h-5 w-5 text-primary" />Trip History & Earnings</CardTitle>
         </CardHeader>
         <CardContent className="min-h-[10rem]">
-          {isLoadingData && (
+          {isLoadingData && driverTripHistory.length === 0 && (
             <div className="space-y-2">
               {[...Array(2)].map((_, i) => (
-                 <Card key={i}>
+                 <Card key={`driver-history-skel-${i}`}>
                   <CardContent className="pt-4">
                     <div className="flex justify-between items-center">
                       <div>
@@ -728,7 +733,7 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-           {isLoadingData && (
+           {(isLoadingData && (!userData || Object.keys(userData).filter(k => k.toLowerCase().includes('payout')).length === 0) ) && ( // A bit generic check for payout related info
             <>
              <Skeleton className="h-5 w-3/4 mb-3" />
              <Skeleton className="h-10 w-full mb-2" />
