@@ -152,7 +152,6 @@ export default function DashboardPage() {
       
       setIsLoadingUser(false);
       setIsLoadingData(false); 
-      // localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Removed to make dummy admin persistent
       return; 
     }
 
@@ -497,7 +496,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { vehicleDetails: vehicleInput });
-      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null); // Update local userData
+      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null); 
       toast({ title: "Vehicle Details Updated", description: "Your vehicle information has been saved." });
     } catch (error) {
       console.error("Error updating vehicle details:", error);
@@ -520,7 +519,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { paymentMethod: paymentMethodInput });
-      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null); // Update local userData
+      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null); 
       toast({ title: "Payment Method Updated", description: "Your payment information has been saved." });
     } catch (error) {
       console.error("Error updating payment method:", error);
@@ -543,7 +542,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { payoutDetails: payoutSettingsInput });
-      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null); // Update local userData
+      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null); 
       toast({ title: "Payout Settings Updated", description: "Your payout information has been saved." });
     } catch (error) {
       console.error("Error updating payout settings:", error);
@@ -587,17 +586,12 @@ export default function DashboardPage() {
     );
   }
 
-  if (!userData && !firebaseUser) {
-     if (isFirebaseConfigured && clientMounted) {}
+  // If not in dummy admin mode (which would have userData set and returned earlier),
+  // and userData is not yet available, render skeletons.
+  // This covers the case where auth is resolved (isLoadingUser is false),
+  // but the Firestore user document is still being fetched.
+  if (!userData) {
      return renderPageSkeletons(); 
-  }
-  
-  if (!userData && firebaseUser) { 
-    return renderPageSkeletons();
-  }
-  
-  if (!userData && userData?.uid !== 'dummy-admin-id') {
-    return renderPageSkeletons();
   }
 
 
@@ -667,7 +661,7 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
             <CardDescription>
-              Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}. Price: ${activeDriverRide.price ?? 'N/A'} <br />
+              Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}. Est. Fare: ${activeDriverRide.price ?? 'N/A'} <br />
               Requested: {formatRideTimestamp(activeDriverRide.createdAt)}
             </CardDescription>
           </CardHeader>
@@ -735,3 +729,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+    
