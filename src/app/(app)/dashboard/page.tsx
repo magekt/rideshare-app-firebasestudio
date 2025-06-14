@@ -10,7 +10,7 @@ import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy, Timestamp } from 'firebase/firestore';
-import { CheckCircle, XCircle, Clock, Car } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Car, Settings, UserCog } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
@@ -102,13 +102,13 @@ export default function DashboardPage() {
     if (simulatedRole) {
       const role = simulatedRole as 'rider' | 'driver';
       const dummyEmail = role === 'rider' ? 'admin-rider@example.com' : 'admin-driver@example.com';
-      
+
       const mockUserData: UserData = {
         uid: 'dummy-admin-id',
         email: dummyEmail,
         displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
         role: role,
-        isOnline: role === 'driver' ? false : undefined, 
+        isOnline: role === 'driver' ? false : undefined,
         vehicleDetails: role === 'driver' ? 'Dummy Vehicle - Sedan 2023' : undefined,
         paymentMethod: role === 'rider' ? 'Visa **** 1234' : undefined,
         payoutDetails: role === 'driver' ? 'Bank: Dummy Bank, Acct: ****0000' : undefined,
@@ -134,7 +134,7 @@ export default function DashboardPage() {
           photoURL: null, phoneNumber: null,
       } as FirebaseUser;
       setFirebaseUser(mockFirebaseUser);
-      
+
       if (role === 'driver') {
         setIsDriverOnline(mockUserData.isOnline || false);
         setIncomingRideRequests([
@@ -153,10 +153,10 @@ export default function DashboardPage() {
              { id: 'dummy-history-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'Previous Spot', destination: 'Old Hangout', rideType: 'premium', status: 'completed', driverId: 'driver-dummy-y', driverName: 'Driver Y', createdAt: new Date(Date.now() - 86400000), price: 35, updatedAt: new Date(Date.now() - 86400000) },
         ]);
       }
-      
+
       setIsLoadingUser(false);
-      setIsLoadingData(false); 
-      return; 
+      setIsLoadingData(false);
+      return;
     }
 
     if (!isFirebaseConfigured || !auth) {
@@ -187,7 +187,7 @@ export default function DashboardPage() {
             }
           } else {
             toast({ title: "Error", description: "User data not found. Please try logging out and in again.", variant: "destructive" });
-            if (auth) auth.signOut(); 
+            if (auth) auth.signOut();
           }
         }
       } else {
@@ -203,17 +203,17 @@ export default function DashboardPage() {
   React.useEffect(() => {
     if (!clientMounted) return;
     if (userData?.uid === 'dummy-admin-id') {
-      setIsLoadingData(false); 
+      setIsLoadingData(false);
       return;
     }
 
     if (!db || !auth || !firebaseUser || !userData) {
-      if ((!db || !auth) && firebaseUser && userData) { 
+      if ((!db || !auth) && firebaseUser && userData) {
         console.warn("Dashboard: Firebase db or auth not available for real user data fetching.");
       }
       return;
     }
-    
+
     setIsLoadingData(true);
     setActiveRidesInitiallyLoaded(false);
     setRiderHistoryInitiallyLoaded(false);
@@ -245,7 +245,7 @@ export default function DashboardPage() {
         setRiderRideHistory(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
         setRiderHistoryInitiallyLoaded(true);
       }, (error) => { console.error("Error fetching rider history:", error); toast({title: "Error", description: "Could not fetch ride history.", variant: "destructive"}); setRiderHistoryInitiallyLoaded(true);}));
-    
+
     } else if (userData.role === 'driver') {
       if (isDriverOnline) {
         const requestsQuery = query(
@@ -259,7 +259,7 @@ export default function DashboardPage() {
         }, (error) => { console.error("Error fetching incoming requests:", error); toast({title: "Error", description: "Could not fetch incoming requests.", variant: "destructive"}); setIncomingRequestsInitiallyLoaded(true); }));
       } else {
         setIncomingRideRequests([]);
-        setIncomingRequestsInitiallyLoaded(true); 
+        setIncomingRequestsInitiallyLoaded(true);
       }
 
       const activeDriverRideQuery = query(
@@ -275,7 +275,7 @@ export default function DashboardPage() {
         }
         setActiveDriverRideInitiallyLoaded(true);
       }, (error) => { console.error("Error fetching active driver ride:", error); toast({title: "Error", description: "Could not fetch active ride.", variant: "destructive"}); setActiveDriverRideInitiallyLoaded(true); }));
-      
+
        const driverHistoryQuery = query(
         collection(db, 'rides'),
         where('driverId', '==', firebaseUser.uid),
@@ -287,7 +287,7 @@ export default function DashboardPage() {
         setDriverHistoryInitiallyLoaded(true);
       }, (error) => { console.error("Error fetching driver history:", error); toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"}); setDriverHistoryInitiallyLoaded(true); }));
     }
-    
+
     return () => unsubscribers.forEach(unsub => unsub());
   }, [clientMounted, firebaseUser, userData, isDriverOnline]);
 
@@ -308,19 +308,19 @@ export default function DashboardPage() {
             if (coreDriverDataLoaded && incomingRequestsInitiallyLoaded) {
                 setIsLoadingData(false);
             }
-        } else { 
-            if (coreDriverDataLoaded) { 
+        } else {
+            if (coreDriverDataLoaded) {
                 setIsLoadingData(false);
             }
         }
     }
   }, [
-    userData, 
+    userData,
     isDriverOnline,
-    activeRidesInitiallyLoaded, 
-    riderHistoryInitiallyLoaded, 
-    incomingRequestsInitiallyLoaded, 
-    activeDriverRideInitiallyLoaded, 
+    activeRidesInitiallyLoaded,
+    riderHistoryInitiallyLoaded,
+    incomingRequestsInitiallyLoaded,
+    activeDriverRideInitiallyLoaded,
     driverHistoryInitiallyLoaded
   ]);
 
@@ -356,18 +356,18 @@ export default function DashboardPage() {
         toast({ title: "Missing Information", description: "Please fill in origin and destination.", variant: "destructive" });
         return;
       }
-          
+
       let estimatedPrice;
       switch (rideType) {
         case 'xl':
-          estimatedPrice = Math.floor(Math.random() * 20) + 20; 
+          estimatedPrice = Math.floor(Math.random() * 20) + 20;
           break;
         case 'premium':
-          estimatedPrice = Math.floor(Math.random() * 30) + 30; 
+          estimatedPrice = Math.floor(Math.random() * 30) + 30;
           break;
         case 'standard':
         default:
-          estimatedPrice = Math.floor(Math.random() * 15) + 10; 
+          estimatedPrice = Math.floor(Math.random() * 15) + 10;
           break;
       }
 
@@ -380,7 +380,7 @@ export default function DashboardPage() {
         status: 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        price: estimatedPrice, 
+        price: estimatedPrice,
       });
       toast({ title: "Ride Requested", description: "Searching for available drivers." });
       setOrigin('');
@@ -413,7 +413,7 @@ export default function DashboardPage() {
       if (!db || !firebaseUser) return;
       const userDocRef = doc(db, 'users', firebaseUser.uid);
       await updateDoc(userDocRef, { isOnline: online });
-      setIsDriverOnline(online); 
+      setIsDriverOnline(online);
       toast({ title: `Driver Status: ${online ? "Online" : "Offline"}`, description: online ? "You are now receiving ride requests." : "You are no longer receiving requests." });
     } catch (error) {
       console.error("Error updating status: ", error);
@@ -428,7 +428,7 @@ export default function DashboardPage() {
      try {
         if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
             const requestToMove = incomingRideRequests.find(r => r.id === rideId);
-            if(requestToMove && !activeDriverRide) { 
+            if(requestToMove && !activeDriverRide) {
                 toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
                 setActiveDriverRide({...requestToMove, status: 'accepted', driverId: 'dummy-admin-id', driverName: userData.displayName, updatedAt: new Date()});
                 setIncomingRideRequests(prev => prev.filter(r => r.id !== rideId));
@@ -441,7 +441,7 @@ export default function DashboardPage() {
         }
         if (!db || !firebaseUser || !userData) return;
         const rideDocRef = doc(db, 'rides', rideId);
-        await updateDoc(rideDocRef, { 
+        await updateDoc(rideDocRef, {
             status: 'accepted',
             driverId: firebaseUser.uid,
             driverName: userData.displayName,
@@ -461,25 +461,25 @@ export default function DashboardPage() {
     try {
       if (userData?.uid === 'dummy-admin-id') {
           toast({ title: "Dummy Admin Action", description: `Simulated updating ride ${rideId} to ${newStatus}.`, variant: "default" });
-          if (userData.role === 'driver') { 
+          if (userData.role === 'driver') {
               if (activeDriverRide && activeDriverRide.id === rideId) {
                   const updatedRide = {...activeDriverRide, status: newStatus, updatedAt: new Date()};
                   if (newStatus === 'completed' || newStatus === 'cancelled') {
                       setDriverTripHistory(prev => [updatedRide, ...prev]);
                       setActiveDriverRide(null);
-                  } else { 
+                  } else {
                       setActiveDriverRide(updatedRide);
                   }
               }
-          } else if (userData.role === 'rider') { 
+          } else if (userData.role === 'rider') {
               const rideToUpdateIndex = activeRiderRides.findIndex(r => r.id === rideId);
               if (rideToUpdateIndex !== -1) {
                   const rideToUpdate = activeRiderRides[rideToUpdateIndex];
                   const updatedRide = {...rideToUpdate, status: newStatus, updatedAt: new Date()};
-                  if (newStatus === 'cancelled') { 
-                      setRiderRideHistory(prev => [updatedRide, ...prev]); 
-                      setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId)); 
-                  } else if (newStatus === 'in_progress'){ 
+                  if (newStatus === 'cancelled') {
+                      setRiderRideHistory(prev => [updatedRide, ...prev]);
+                      setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
+                  } else if (newStatus === 'in_progress'){
                       setActiveRiderRides(prevRides => prevRides.map(r => r.id === rideId ? updatedRide : r));
                   }
               }
@@ -497,7 +497,7 @@ export default function DashboardPage() {
       setUpdatingRideStatusId(null);
     }
   };
-  
+
   const handleUpdateVehicleDetails = async () => {
     if (userData?.uid === 'dummy-admin-id') {
       setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
@@ -513,7 +513,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { vehicleDetails: vehicleInput });
-      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null); 
+      setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
       toast({ title: "Vehicle Details Updated", description: "Your vehicle information has been saved." });
     } catch (error) {
       console.error("Error updating vehicle details:", error);
@@ -532,11 +532,11 @@ export default function DashboardPage() {
       toast({ title: "Error", description: "Cannot update payment method. User, database not available, or invalid role.", variant: "destructive" });
       return;
     }
-    
+
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { paymentMethod: paymentMethodInput });
-      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null); 
+      setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
       toast({ title: "Payment Method Updated", description: "Your payment information has been saved." });
     } catch (error) {
       console.error("Error updating payment method:", error);
@@ -555,11 +555,11 @@ export default function DashboardPage() {
       toast({ title: "Error", description: "Cannot update payout settings. User, database not available, or invalid role.", variant: "destructive" });
       return;
     }
-    
+
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { payoutDetails: payoutSettingsInput });
-      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null); 
+      setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
       toast({ title: "Payout Settings Updated", description: "Your payout information has been saved." });
     } catch (error) {
       console.error("Error updating payout settings:", error);
@@ -567,6 +567,12 @@ export default function DashboardPage() {
     }
   };
 
+  const handleSwitchDummyRole = (newRole: 'rider' | 'driver') => {
+    if (clientMounted) {
+      localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, newRole);
+      window.location.reload();
+    }
+  };
 
   const renderPageSkeletons = () => (
     <div className="container mx-auto p-4 md:p-8">
@@ -594,7 +600,7 @@ export default function DashboardPage() {
   if (!clientMounted || isLoadingUser) {
     return renderPageSkeletons();
   }
-  
+
   if (!isFirebaseConfigured && userData?.uid !== 'dummy-admin-id') {
     return (
       <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
@@ -604,148 +610,185 @@ export default function DashboardPage() {
   }
 
   if (!userData) {
-     return renderPageSkeletons(); 
+     return renderPageSkeletons();
   }
+
+  const DummyAdminControlsCard = () => (
+    <Card className="md:col-span-2 mb-6 bg-orange-50 border-orange-200">
+      <CardHeader>
+        <CardTitle className="flex items-center text-orange-700">
+          <Settings className="mr-2 h-5 w-5" /> Dummy Admin Controls
+        </CardTitle>
+        <CardDescription className="text-orange-600">
+          Switch between dummy user roles for development.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+        <Button
+          onClick={() => handleSwitchDummyRole('rider')}
+          disabled={userData.role === 'rider'}
+          variant="outline"
+          className="flex-1 border-orange-400 text-orange-700 hover:bg-orange-100 hover:text-orange-800 disabled:border-orange-200 disabled:text-orange-400"
+        >
+          <UserCog className="mr-2 h-4 w-4" /> Switch to Rider View
+        </Button>
+        <Button
+          onClick={() => handleSwitchDummyRole('driver')}
+          disabled={userData.role === 'driver'}
+          variant="outline"
+          className="flex-1 border-orange-400 text-orange-700 hover:bg-orange-100 hover:text-orange-800 disabled:border-orange-200 disabled:text-orange-400"
+        >
+          <UserCog className="mr-2 h-4 w-4" /> Switch to Driver View
+        </Button>
+      </CardContent>
+    </Card>
+  );
 
 
   const RiderView = () => (
-    <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
-      <RequestRideCard
-        origin={origin}
-        setOrigin={setOrigin}
-        destination={destination}
-        setDestination={setDestination}
-        rideType={rideType}
-        setRideType={setRideType}
-        handleRequestRide={handleRequestRide}
-        formDisabled={isLoadingData}
-        isSubmittingRequest={isRequestingRide}
-      />
+    <>
+      {userData.uid === 'dummy-admin-id' && <DummyAdminControlsCard />}
+      <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
+        <RequestRideCard
+          origin={origin}
+          setOrigin={setOrigin}
+          destination={destination}
+          setDestination={setDestination}
+          rideType={rideType}
+          setRideType={setRideType}
+          handleRequestRide={handleRequestRide}
+          formDisabled={isLoadingData}
+          isSubmittingRequest={isRequestingRide}
+        />
 
-      <ActiveRidesCard
-        activeRides={activeRiderRides}
-        isLoading={isLoadingData} 
-        isDummyAdmin={userData.uid === 'dummy-admin-id'}
-        handleCancelRide={(rideId) => handleUpdateRideStatus(rideId, 'cancelled')}
-        formatRideTimestamp={formatRideTimestamp}
-        processingRideActionId={updatingRideStatusId}
-      />
-      
-      <UserActivityHistoryCard
-        historyItems={riderRideHistory}
-        isLoading={isLoadingData}
-        isDummyAdmin={userData.uid === 'dummy-admin-id'}
-        formatRideTimestamp={formatRideTimestamp}
-        cardTitle="My Ride History"
-        emptyStateText="No past rides."
-        userRoleForContext="rider"
-      />
+        <ActiveRidesCard
+          activeRides={activeRiderRides}
+          isLoading={isLoadingData}
+          isDummyAdmin={userData.uid === 'dummy-admin-id'}
+          handleCancelRide={(rideId) => handleUpdateRideStatus(rideId, 'cancelled')}
+          formatRideTimestamp={formatRideTimestamp}
+          processingRideActionId={updatingRideStatusId}
+        />
 
-      <PaymentMethodCard 
-        paymentMethodInput={paymentMethodInput}
-        setPaymentMethodInput={setPaymentMethodInput}
-        handleUpdatePaymentMethod={handleUpdatePaymentMethod}
-        currentPaymentMethod={userData?.paymentMethod}
-        isLoading={isLoadingData} 
-        isDummyAdmin={userData.uid === 'dummy-admin-id'}
-      />
-    </div>
+        <UserActivityHistoryCard
+          historyItems={riderRideHistory}
+          isLoading={isLoadingData}
+          isDummyAdmin={userData.uid === 'dummy-admin-id'}
+          formatRideTimestamp={formatRideTimestamp}
+          cardTitle="My Ride History"
+          emptyStateText="No past rides."
+          userRoleForContext="rider"
+        />
+
+        <PaymentMethodCard
+          paymentMethodInput={paymentMethodInput}
+          setPaymentMethodInput={setPaymentMethodInput}
+          handleUpdatePaymentMethod={handleUpdatePaymentMethod}
+          currentPaymentMethod={userData?.paymentMethod}
+          isLoading={isLoadingData}
+          isDummyAdmin={userData.uid === 'dummy-admin-id'}
+        />
+      </div>
+    </>
   );
 
   const DriverView = () => (
-    <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
-      <DriverModeCard
-        isDriverOnline={isDriverOnline}
-        handleToggleOnlineStatus={handleToggleOnlineStatus}
-        isLoading={isLoadingData}
-        isTogglingOnline={isTogglingOnlineStatus}
-      />
+    <>
+      {userData.uid === 'dummy-admin-id' && <DummyAdminControlsCard />}
+      <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
+        <DriverModeCard
+          isDriverOnline={isDriverOnline}
+          handleToggleOnlineStatus={handleToggleOnlineStatus}
+          isLoading={isLoadingData}
+          isTogglingOnline={isTogglingOnlineStatus}
+        />
 
-      <IncomingRideRequestsCard
-        incomingRideRequests={incomingRideRequests}
-        isDriverOnline={isDriverOnline}
-        isLoading={isLoadingData}
-        isDummyAdmin={userData.uid === 'dummy-admin-id'}
-        activeDriverRide={activeDriverRide}
-        handleAcceptRide={handleAcceptRide}
-        formatRideTimestamp={formatRideTimestamp}
-        processingAcceptRideId={acceptingRideId}
-      />
+        <IncomingRideRequestsCard
+          incomingRideRequests={incomingRideRequests}
+          isDriverOnline={isDriverOnline}
+          isLoading={isLoadingData}
+          isDummyAdmin={userData.uid === 'dummy-admin-id'}
+          activeDriverRide={activeDriverRide}
+          handleAcceptRide={handleAcceptRide}
+          formatRideTimestamp={formatRideTimestamp}
+          processingAcceptRideId={acceptingRideId}
+        />
 
 
-      {activeDriverRide && (
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
-            <CardDescription>
-              Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}. Est. Fare: ${activeDriverRide.price ?? 'N/A'} <br />
-              Requested: {formatRideTimestamp(activeDriverRide.createdAt)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p>Status: <span className="font-semibold">{activeDriverRide.status.replace('_', ' ')}</span></p>
-          </CardContent>
-          <CardFooter className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
-            {activeDriverRide.status === 'accepted' && 
-              <Button 
-                className="flex-1" 
-                onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')} 
-                isLoading={updatingRideStatusId === activeDriverRide.id}
-                disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
-              >
-                <Clock className="mr-2 h-4 w-4"/> Mark as In Progress
-              </Button>}
-            {activeDriverRide.status === 'in_progress' && 
-              <Button 
-                className="flex-1" 
-                onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')} 
-                isLoading={updatingRideStatusId === activeDriverRide.id}
-                disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
-              >
-                <CheckCircle className="mr-2 h-4 w-4"/>Complete Ride
-              </Button>}
-            {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') && 
-              <Button 
-                variant="outline" 
-                className="flex-1" 
-                onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')} 
-                isLoading={updatingRideStatusId === activeDriverRide.id}
-                disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
-              >
-                <XCircle className="mr-2 h-4 w-4"/>Cancel Ride
-              </Button>}
-          </CardFooter>
-        </Card>
-      )}
-      
-      <VehicleDetailsCard
-        vehicleInput={vehicleInput}
-        setVehicleInput={setVehicleInput}
-        handleUpdateVehicleDetails={handleUpdateVehicleDetails}
-        currentVehicleDetails={userData?.vehicleDetails}
-        isLoading={isLoadingData}
-        isDummyAdmin={userData.uid === 'dummy-admin-id'}
-      />
+        {activeDriverRide && (
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
+              <CardDescription>
+                Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}. Est. Fare: ${activeDriverRide.price ?? 'N/A'} <br />
+                Requested: {formatRideTimestamp(activeDriverRide.createdAt)}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p>Status: <span className="font-semibold">{activeDriverRide.status.replace('_', ' ')}</span></p>
+            </CardContent>
+            <CardFooter className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+              {activeDriverRide.status === 'accepted' &&
+                <Button
+                  className="flex-1"
+                  onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')}
+                  isLoading={updatingRideStatusId === activeDriverRide.id}
+                  disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
+                >
+                  <Clock className="mr-2 h-4 w-4"/> Mark as In Progress
+                </Button>}
+              {activeDriverRide.status === 'in_progress' &&
+                <Button
+                  className="flex-1"
+                  onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')}
+                  isLoading={updatingRideStatusId === activeDriverRide.id}
+                  disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
+                >
+                  <CheckCircle className="mr-2 h-4 w-4"/>Complete Ride
+                </Button>}
+              {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') &&
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')}
+                  isLoading={updatingRideStatusId === activeDriverRide.id}
+                  disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
+                >
+                  <XCircle className="mr-2 h-4 w-4"/>Cancel Ride
+                </Button>}
+            </CardFooter>
+          </Card>
+        )}
 
-      <UserActivityHistoryCard
-        historyItems={driverTripHistory}
-        isLoading={isLoadingData}
-        isDummyAdmin={userData.uid === 'dummy-admin-id'}
-        formatRideTimestamp={formatRideTimestamp}
-        cardTitle="Trip History & Earnings"
-        emptyStateText="No trip history."
-        userRoleForContext="driver"
-      />
+        <VehicleDetailsCard
+          vehicleInput={vehicleInput}
+          setVehicleInput={setVehicleInput}
+          handleUpdateVehicleDetails={handleUpdateVehicleDetails}
+          currentVehicleDetails={userData?.vehicleDetails}
+          isLoading={isLoadingData}
+          isDummyAdmin={userData.uid === 'dummy-admin-id'}
+        />
 
-      <PayoutSettingsCard
-        payoutSettingsInput={payoutSettingsInput}
-        setPayoutSettingsInput={setPayoutSettingsInput}
-        handleUpdatePayoutSettings={handleUpdatePayoutSettings}
-        currentPayoutDetails={userData?.payoutDetails}
-        isLoading={isLoadingData}
-        isDummyAdmin={userData.uid === 'dummy-admin-id'}
-      />
-    </div>
+        <UserActivityHistoryCard
+          historyItems={driverTripHistory}
+          isLoading={isLoadingData}
+          isDummyAdmin={userData.uid === 'dummy-admin-id'}
+          formatRideTimestamp={formatRideTimestamp}
+          cardTitle="Trip History & Earnings"
+          emptyStateText="No trip history."
+          userRoleForContext="driver"
+        />
+
+        <PayoutSettingsCard
+          payoutSettingsInput={payoutSettingsInput}
+          setPayoutSettingsInput={setPayoutSettingsInput}
+          handleUpdatePayoutSettings={handleUpdatePayoutSettings}
+          currentPayoutDetails={userData?.payoutDetails}
+          isLoading={isLoadingData}
+          isDummyAdmin={userData.uid === 'dummy-admin-id'}
+        />
+      </div>
+    </>
   );
 
   return (
@@ -754,12 +797,13 @@ export default function DashboardPage() {
         <h1 className="text-3xl font-bold">Welcome, {userData.displayName}!</h1>
         <p className="text-muted-foreground">Here's your RideShare dashboard.</p>
       </div>
-      
+
       <div className="flex-1">
         {userData.role === 'rider' ? <RiderView /> : <DriverView />}
       </div>
-      
+
     </div>
   );
 }
+
     
