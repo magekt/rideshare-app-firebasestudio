@@ -4,14 +4,14 @@ import { GeistSans } from 'geist/font/sans';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import Link from 'next/link';
-import { Car } from 'lucide-react'; // Changed icon
-import AuthLinks from '@/components/AuthLinks'; // Restored AuthLinks
+import { Sparkles } from 'lucide-react'; // Changed icon
+import AuthLinks from '@/components/AuthLinks';
 
 const geistSans = GeistSans;
 
 export const metadata: Metadata = {
-  title: 'RideShare App', // Changed title
-  description: 'Your reliable and efficient ridesharing platform.', // Changed description
+  title: 'Digital Dharma',
+  description: 'Experience tranquility and wisdom with AI-driven teachings from the Yoga Sutras.',
 };
 
 export default function RootLayout({
@@ -25,12 +25,12 @@ export default function RootLayout({
         <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 h-[var(--header-height)]">
           <div className="container flex h-full max-w-screen-2xl items-center justify-between px-4 md:px-6">
             <Link href="/" className="flex items-center space-x-2">
-              <Car className="h-6 w-6 text-primary" /> {/* Changed icon */}
+              <Sparkles className="h-6 w-6 text-primary" />
               <span className="font-bold sm:inline-block text-lg md:text-xl">
-                RideShare
+                Digital Dharma
               </span>
             </Link>
-            <AuthLinks /> {/* Restored AuthLinks */}
+            <AuthLinks />
           </div>
         </header>
         <main className="flex-1">
