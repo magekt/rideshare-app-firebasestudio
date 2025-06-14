@@ -46,50 +46,47 @@ export default function AuthLinks() {
     if (!clientMounted) return;
 
     setIsLoadingAuth(true);
+    let unsubscribeFirebase: (() => void) | null = null;
     const dummyRoleFromStorage = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY) as 'rider' | 'driver' | null;
 
     if (dummyRoleFromStorage) {
-      // Attempt to use dummy admin mode
       if (DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL) {
-        // Constants are defined, set up simulated user
         setSimulatedUser({
           displayName: `Dummy Admin (${dummyRoleFromStorage.charAt(0).toUpperCase() + dummyRoleFromStorage.slice(1)})`,
           email: dummyRoleFromStorage === 'rider' ? DUMMY_ADMIN_RIDER_EMAIL : DUMMY_ADMIN_DRIVER_EMAIL,
           photoURL: null,
         });
-        setFirebaseUser(null); // Ensure no real Firebase user is considered active
+        setFirebaseUser(null); 
         setIsLoadingAuth(false);
-        return; // Exit early as dummy admin is active
+        return; 
       } else {
-        // Constants are missing, this is a misconfiguration for dummy admin mode
         console.warn(
           "AuthLinks: Dummy admin key found in localStorage, but required DUMMY_ADMIN_..._EMAIL constants are missing or undefined. Clearing key and falling back to Firebase auth."
         );
-        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clean up inconsistent state
+        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
         setSimulatedUser(null);
-        // Fall through to Firebase auth check below
       }
     } else {
-      // No dummy admin role in localStorage, ensure simulatedUser is null
       setSimulatedUser(null);
-      // Fall through to Firebase auth check below
     }
 
-    // Standard Firebase auth check (if not returned early by dummy admin setup or if dummy setup fell through)
     if (isFirebaseConfigured && auth) {
-      const unsubscribe = auth.onAuthStateChanged((currentUser) => {
-        // Only set firebaseUser if not in a valid simulatedUser session
+      unsubscribeFirebase = auth.onAuthStateChanged((currentUser) => {
         if (!localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY) || !(DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL)) {
            setFirebaseUser(currentUser);
         }
         setIsLoadingAuth(false);
       });
-      return () => unsubscribe();
     } else {
-      // Firebase not configured, and not in a (valid) dummy mode
       setFirebaseUser(null);
       setIsLoadingAuth(false);
     }
+    
+    return () => {
+      if (unsubscribeFirebase) {
+        unsubscribeFirebase();
+      }
+    };
   }, [clientMounted, pathname]);
 
 
@@ -97,19 +94,18 @@ export default function AuthLinks() {
     if (clientMounted) {
       localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
     }
-    setSimulatedUser(null); // Explicitly clear simulated user state
+    setSimulatedUser(null); 
 
     if (auth) {
       try {
         await auth.signOut();
-        // setFirebaseUser(null) will be handled by onAuthStateChanged
+        // setFirebaseUser(null) will be handled by onAuthStateChanged if listener is active
       } catch (error) {
         console.error("Error signing out: ", error);
       }
-    }
-     // If auth is null (Firebase not configured), ensure firebaseUser state is also null
-    if (!auth) {
-        setFirebaseUser(null);
+    } else {
+      // If auth is null (Firebase not configured), ensure firebaseUser state is also null
+      setFirebaseUser(null);
     }
   };
 
