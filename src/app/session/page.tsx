@@ -29,26 +29,27 @@ export default function SessionPage() {
     try {
       const result = await getYogaSutraWisdom({ query: query.trim() });
       setAiResponse(result.wisdom);
+      setQuery(''); // Clear input after successful submission
     } catch (err) {
       console.error("Error fetching wisdom:", err);
       let errorMessage = "An error occurred while consulting the Guru. Please try again.";
       if (err instanceof Error) {
-        // Basic check for common Genkit/Gemini issues, can be expanded
-        if (err.message.includes('API key not valid')) {
-          errorMessage = "The Guru is currently unavailable due to an API configuration issue. Please notify support.";
-        } else if (err.message.includes('Quota')) {
-            errorMessage = "The Guru is experiencing high demand. Please try again later.";
+        if (err.message.includes('API key not valid') || err.message.includes('api_key')) {
+          errorMessage = "The Guru is currently unavailable due to a configuration issue. Please notify support.";
+        } else if (err.message.toLowerCase().includes('quota')) {
+            errorMessage = "The Guru is experiencing high demand and is temporarily unavailable. Please try again later.";
+        } else if (err.message.includes('server error') || err.message.includes('internal error')) {
+            errorMessage = "The Guru encountered an internal issue. Please try again in a few moments.";
         }
       }
       setError(errorMessage);
       toast({
-        title: "Error",
+        title: "Error Consulting Guru",
         description: errorMessage,
         variant: "destructive",
       });
     } finally {
       setIsLoading(false);
-      setQuery(''); // Clear input after submission
     }
   };
 
