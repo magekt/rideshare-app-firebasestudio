@@ -1,4 +1,4 @@
-
+md
 # RideShare App
 
 RideShare App is a modern, responsive ridesharing application built with Next.js, Firebase, and ShadCN UI components. It allows users to sign up as riders or drivers, request rides, manage their trips, and more.
@@ -12,8 +12,8 @@ RideShare App is a modern, responsive ridesharing application built with Next.js
     *   Drivers can go online/offline, view incoming ride requests, and accept them.
     *   Real-time (placeholder) updates for ride statuses (pending, accepted, in-progress, completed, cancelled).
 *   **Dashboard**: Centralized hub for users to manage their activities.
-    *   **Rider Dashboard**: Request rides, view active rides, ride history, manage payment methods (placeholder).
-    *   **Driver Dashboard**: Toggle online status, view incoming requests, manage current ride, view trip history & earnings (placeholder), manage payout settings (placeholder).
+    *   **Rider Dashboard**: Request rides, view active rides, ride history, manage payment methods.
+    *   **Driver Dashboard**: Toggle online status, view incoming requests, manage current ride, view trip history & earnings (earnings display is a placeholder, history is functional), manage payout settings.
 *   **Responsive UI**: Built with ShadCN UI and Tailwind CSS for a great experience on all devices.
 
 ## Tech Stack
@@ -79,10 +79,13 @@ RideShare App is a modern, responsive ridesharing application built with Next.js
     *   `src/app/page.tsx`: Homepage.
     *   `src/app/(auth)/`: Authentication-related routes (login, signup).
     *   `src/app/(app)/`: Authenticated app routes (dashboard).
+    *   `src/app/session/page.tsx`: Currently a placeholder page, not in active use.
 *   `src/components/`: Reusable React components.
     *   `src/components/ui/`: ShadCN UI components.
+    *   `src/components/dashboard/`: Dashboard-specific cards and components.
 *   `src/lib/`: Utility functions, Firebase setup (`firebase.ts`).
-*   `src/hooks/`: Custom React hooks (e.g., `useToast.ts`).
+*   `src/hooks/`: Custom React hooks (e.g., `useToast.ts`, `use-mobile.tsx`).
+*   `src/ai/`: Directory for potential future AI-related features (currently contains placeholder flows).
 *   `public/`: Static assets.
 
 ## Firestore Data Model (Simplified)
@@ -96,7 +99,8 @@ RideShare App is a modern, responsive ridesharing application built with Next.js
         *   `createdAt`: timestamp
         *   `isOnline?`: boolean (for drivers)
         *   `vehicleDetails?`: string (for drivers)
-        *   `paymentMethod?`: string (for riders, placeholder)
+        *   `paymentMethod?`: string (for riders)
+        *   `payoutDetails?`: string (for drivers, e.g., bank info)
 
 *   **rides** (collection)
     *   `{rideId}` (document)
@@ -129,4 +133,3 @@ Please make sure to update tests as appropriate.
 ## License
 
 [MIT](LICENSE.md) (Assuming MIT, add a LICENSE.md file if needed)
-
