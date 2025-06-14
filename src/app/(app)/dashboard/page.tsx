@@ -776,7 +776,7 @@ export default function DashboardPage() {
                   className="flex-1"
                   onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')}
                   isLoading={updatingRideStatusId === activeDriverRide.id}
-                  disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
+                  disabled={isLoadingData || (updatingRideStatusId === activeDriverRide.id)}
                 >
                   <Clock className="mr-2 h-4 w-4"/> Mark as In Progress
                 </Button>}
@@ -785,7 +785,7 @@ export default function DashboardPage() {
                   className="flex-1"
                   onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')}
                   isLoading={updatingRideStatusId === activeDriverRide.id}
-                  disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
+                  disabled={isLoadingData || (updatingRideStatusId === activeDriverRide.id)}
                 >
                   <CheckCircle className="mr-2 h-4 w-4"/>Complete Ride
                 </Button>}
@@ -795,7 +795,7 @@ export default function DashboardPage() {
                   className="flex-1"
                   onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')}
                   isLoading={updatingRideStatusId === activeDriverRide.id}
-                  disabled={isLoadingData || (updatingRideStatusId !== null && updatingRideStatusId !== activeDriverRide.id)}
+                  disabled={isLoadingData || (updatingRideStatusId === activeDriverRide.id)}
                 >
                   <XCircle className="mr-2 h-4 w-4"/>Cancel Ride
                 </Button>}

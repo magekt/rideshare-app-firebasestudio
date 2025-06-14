@@ -83,7 +83,7 @@ export default function IncomingRideRequestsCard({
                   size="sm"
                   onClick={() => handleAcceptRide(ride.id)}
                   isLoading={processingAcceptRideId === ride.id}
-                  disabled={!!activeDriverRide || isLoading || (processingAcceptRideId !== null && processingAcceptRideId !== ride.id)}
+                  disabled={!!activeDriverRide || isLoading || (processingAcceptRideId === ride.id)}
                 >
                   Accept Ride
                 </Button>

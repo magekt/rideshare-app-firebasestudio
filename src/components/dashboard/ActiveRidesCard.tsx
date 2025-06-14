@@ -98,7 +98,7 @@ export default function ActiveRidesCard({
                       size="sm"
                       onClick={() => handleCancelRide(ride.id)}
                       isLoading={processingRideActionId === ride.id}
-                      disabled={isLoading || (processingRideActionId !== null && processingRideActionId !== ride.id)}
+                      disabled={isLoading || (processingRideActionId === ride.id)}
                     >
                       Cancel Request
                     </Button>
