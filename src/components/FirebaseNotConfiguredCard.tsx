@@ -14,7 +14,7 @@ export default function FirebaseNotConfiguredCard({ featureName = "Authenticatio
       <CardContent>
         <CardDescription className="text-destructive/90">
           {featureName} features are currently unavailable because Firebase is not properly configured.
-          Please ensure your Firebase environment variables (e.g., `NEXT_PUBLIC_FIREBASE_API_KEY`, etc.) are correctly set up in your project.
+          Please ensure your Firebase environment variables (e.g., `NEXT_PUBLIC_FIREBASE_API_KEY`, etc.) are correctly set up, or that your project is properly linked to a Firebase project in your development environment.
         </CardDescription>
         <CardDescription className="mt-2 text-xs text-destructive/70">
           If you are an administrator, please check the Firebase console and your project's environment configuration.
@@ -23,3 +23,4 @@ export default function FirebaseNotConfiguredCard({ featureName = "Authenticatio
     </Card>
   );
 }
+
