@@ -110,20 +110,22 @@ export default function DashboardPage() {
       if (role === 'driver') {
         setIsDriverOnline(mockUserData.isOnline || false);
         setIncomingRideRequests([
-            { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15 },
-            { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(Date.now() - 3600000), price: 25 },
+            { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15, updatedAt: new Date() },
+            { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(Date.now() - 3600000), price: 25, updatedAt: new Date(Date.now() - 3600000) },
         ]);
-        setActiveDriverRide(null);
+        // Example: Pre-populate an active ride for dummy driver for testing
+        // setActiveDriverRide({ id: 'dummy-active-driver-ride', riderId: 'rider-dummy-z', riderName: 'Dummy Rider Z', origin: 'Driver Pickup Now', destination: 'Driver Dropoff Now', rideType: 'premium', status: 'accepted', driverId: 'dummy-admin-id', driverName: 'Dummy Admin (Driver)', createdAt: new Date(Date.now() - 1800000), price: 40, updatedAt: new Date(Date.now() - 1800000)});
+        setActiveDriverRide(null); // Or start with no active ride
         setDriverTripHistory([
-             { id: 'dummy-history-trip-1', riderId: 'rider-dummy-c', riderName: 'Dummy Rider C', origin: 'Driver Old Pickup', destination: 'Driver Old Dropoff', rideType: 'standard', status: 'completed', driverId: 'dummy-admin-id', driverName: 'Dummy Admin (Driver)', createdAt: new Date(Date.now() - 172800000), price: 22 },
+             { id: 'dummy-history-trip-1', riderId: 'rider-dummy-c', riderName: 'Dummy Rider C', origin: 'Driver Old Pickup', destination: 'Driver Old Dropoff', rideType: 'standard', status: 'completed', driverId: 'dummy-admin-id', driverName: 'Dummy Admin (Driver)', createdAt: new Date(Date.now() - 172800000), price: 22, updatedAt: new Date(Date.now() - 172800000) },
         ]);
 
       } else if (role === 'rider') {
         setActiveRiderRides([
-            { id: 'dummy-active-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'My Home', destination: 'Work', rideType: 'standard', status: 'accepted', driverId: 'driver-dummy-x', driverName: 'Driver X', createdAt: new Date(Date.now() - 7200000), price: 18 },
+            { id: 'dummy-active-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'My Home', destination: 'Work', rideType: 'standard', status: 'accepted', driverId: 'driver-dummy-x', driverName: 'Driver X', createdAt: new Date(Date.now() - 7200000), price: 18, updatedAt: new Date(Date.now() - 7200000) },
         ]);
         setRiderRideHistory([
-             { id: 'dummy-history-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'Previous Spot', destination: 'Old Hangout', rideType: 'premium', status: 'completed', driverId: 'driver-dummy-y', driverName: 'Driver Y', createdAt: new Date(Date.now() - 86400000), price: 35 },
+             { id: 'dummy-history-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'Previous Spot', destination: 'Old Hangout', rideType: 'premium', status: 'completed', driverId: 'driver-dummy-y', driverName: 'Driver Y', createdAt: new Date(Date.now() - 86400000), price: 35, updatedAt: new Date(Date.now() - 86400000) },
         ]);
       }
       
@@ -134,9 +136,15 @@ export default function DashboardPage() {
     }
 
     if (!isFirebaseConfigured || !auth) {
-      if (clientMounted) router.push('/login'); 
+      // Let dummy admin proceed even if Firebase isn't configured for real use
+      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) {
+          router.push('/login');
+      }
+      setIsLoadingUser(false); // Ensure loading user state is resolved
+      setIsLoadingData(false); // Ensure loading data state is resolved if we can't proceed
       return;
     }
+
     const unsubscribeAuth = auth.onAuthStateChanged(async (user) => {
       if (user) {
         setFirebaseUser(user);
@@ -163,16 +171,27 @@ export default function DashboardPage() {
   }, [clientMounted, router, toast]);
 
   React.useEffect(() => {
-    if (!clientMounted || !db || !firebaseUser || !userData) {
-      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) setIsLoadingData(false); 
-      return;
+    if (!clientMounted) {
+        return; // Wait for client mount
     }
 
-    if (userData.uid === 'dummy-admin-id') { 
-        setIsLoadingData(false);
+    // If it's a dummy admin, all data setup (including isLoadingData=false) is done by the first useEffect.
+    // So, just exit to prevent Firebase listeners.
+    if (userData?.uid === 'dummy-admin-id') {
+        if (isLoadingData) setIsLoadingData(false); // Safeguard
+        return;
+    }
+
+    // For real users: if essential Firebase services or user context is missing, we can't fetch data.
+    if (!db || !auth || !firebaseUser || !userData) {
+        if (isLoadingData) setIsLoadingData(false); // Can't proceed, so not loading
+        if ((!db || !auth) && firebaseUser && userData) { // Only warn if user is real but services are missing
+             console.warn("Dashboard: Firebase db or auth not available for real user data fetching.");
+        }
         return;
     }
     
+    // Proceed with setting up Firebase listeners for a real user
     setIsLoadingData(true);
     let unsubscribers: (() => void)[] = [];
 
@@ -233,9 +252,9 @@ export default function DashboardPage() {
         setDriverTripHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as RideRequest)));
       }, (error) => { console.error("Error fetching driver history:", error); toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"}); }));
     }
-    setIsLoadingData(false);
+    setIsLoadingData(false); // Initial data load/listener setup is complete
     return () => unsubscribers.forEach(unsub => unsub());
-  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast]);
+  }, [clientMounted, firebaseUser, userData, isDriverOnline, toast, isLoadingData]);
 
 
   const handleRequestRide = async () => {
@@ -310,6 +329,15 @@ export default function DashboardPage() {
       setIsDriverOnline(online);
       setUserData(prev => prev ? ({...prev, isOnline: online}) : null);
       toast({ title: `Dummy Admin: Driver Status ${online ? "Online" : "Offline"}`, description: "Status change simulated.", variant: "default" });
+      // Simulate empty/populated incoming requests based on status for dummy admin
+      if (online) {
+        setIncomingRideRequests([
+            { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15, updatedAt: new Date() },
+            { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(Date.now() - 3600000), price: 25, updatedAt: new Date(Date.now() - 3600000) },
+        ]);
+      } else {
+        setIncomingRideRequests([]);
+      }
       return;
     }
     if (!db || !firebaseUser) return;
@@ -317,7 +345,7 @@ export default function DashboardPage() {
     const userDocRef = doc(db, 'users', firebaseUser.uid);
     try {
       await updateDoc(userDocRef, { isOnline: online });
-      setIsDriverOnline(online);
+      setIsDriverOnline(online); // State update will trigger re-evaluation of listeners in useEffect
       toast({ title: `Driver Status: ${online ? "Online" : "Offline"}`, description: online ? "You are now receiving ride requests." : "You are no longer receiving requests." });
     } catch (error) {
       console.error("Error updating status: ", error);
@@ -328,13 +356,15 @@ export default function DashboardPage() {
 
   const handleAcceptRide = async (rideId: string) => {
      if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
-        toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
         const requestToMove = incomingRideRequests.find(r => r.id === rideId);
         if(requestToMove && !activeDriverRide) { 
+            toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
             setActiveDriverRide({...requestToMove, status: 'accepted', driverId: 'dummy-admin-id', driverName: userData.displayName, updatedAt: new Date()});
             setIncomingRideRequests(prev => prev.filter(r => r.id !== rideId));
         } else if (activeDriverRide) {
             toast({ title: "Dummy Admin Info", description: `You already have an active ride. Complete or cancel it first.`, variant: "default" });
+        } else {
+            toast({ title: "Dummy Admin Info", description: `Ride ${rideId} not found or cannot be accepted.`, variant: "default" });
         }
         return;
      }
@@ -349,6 +379,7 @@ export default function DashboardPage() {
          updatedAt: serverTimestamp()
         });
        toast({ title: "Ride Accepted", description: "You can now see the ride in 'My Current Ride'." });
+       // State for activeDriverRide and incomingRideRequests will update via listeners
      } catch (error) {
        console.error("Error accepting ride: ", error);
        toast({ title: "Accept Failed", variant: "destructive" });
@@ -360,29 +391,35 @@ export default function DashboardPage() {
     if (userData?.uid === 'dummy-admin-id') {
         toast({ title: "Dummy Admin Action", description: `Simulated updating ride ${rideId} to ${newStatus}.`, variant: "default" });
 
-        if (userData.role === 'driver') {
+        if (userData.role === 'driver') { // Dummy Driver
             if (activeDriverRide && activeDriverRide.id === rideId) {
                 const updatedRide = {...activeDriverRide, status: newStatus, updatedAt: new Date()};
                 if (newStatus === 'completed' || newStatus === 'cancelled') {
                     setDriverTripHistory(prev => [updatedRide, ...prev]);
                     setActiveDriverRide(null);
-                } else { 
+                } else { // 'in_progress'
                     setActiveDriverRide(updatedRide);
                 }
             }
-        } else if (userData.role === 'rider') {
+        } else if (userData.role === 'rider') { // Dummy Rider
             const rideToUpdateIndex = activeRiderRides.findIndex(r => r.id === rideId);
             if (rideToUpdateIndex !== -1) {
                 const rideToUpdate = activeRiderRides[rideToUpdateIndex];
                 const updatedRide = {...rideToUpdate, status: newStatus, updatedAt: new Date()};
-                if (newStatus === 'cancelled') { 
-                    setRiderRideHistory(prev => [updatedRide, ...prev]);
-                    setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
-                } else { // 'in_progress' (though riders usually don't set this)
-                    const newActiveRides = [...activeRiderRides];
-                    newActiveRides[rideToUpdateIndex] = updatedRide;
-                    setActiveRiderRides(newActiveRides);
-                }
+                 if (newStatus === 'cancelled') { 
+                    setRiderRideHistory(prev => [updatedRide, ...prev]); // Add to history
+                    setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId)); // Remove from active
+                } 
+                // Riders don't typically set 'in_progress' or 'completed' themselves,
+                // but if they could, this would be the logic:
+                // else if (newStatus === 'in_progress') {
+                //     const newActiveRides = [...activeRiderRides];
+                //     newActiveRides[rideToUpdateIndex] = updatedRide;
+                //     setActiveRiderRides(newActiveRides);
+                // } else if (newStatus === 'completed') {
+                //     setRiderRideHistory(prev => [updatedRide, ...prev]);
+                //     setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
+                // }
             }
         }
         return;
@@ -393,6 +430,7 @@ export default function DashboardPage() {
     try {
       await updateDoc(rideDocRef, { status: newStatus, updatedAt: serverTimestamp() });
       toast({ title: "Ride Updated", description: `Ride status changed to ${newStatus.replace('_', ' ')}.` });
+      // Real data updates will flow through Firestore listeners
     } catch (error) {
       console.error("Error updating ride status: ", error);
       toast({ title: "Update Failed", variant: "destructive" });
@@ -484,9 +522,9 @@ export default function DashboardPage() {
               {[...Array(1)].map((_, i) => (
                 <Card key={`active-skel-${i}`}>
                   <CardHeader>
-                    <Skeleton className="h-5 w-3/4" />
-                    <Skeleton className="h-4 w-1/2 mt-1" />
-                    <Skeleton className="h-3 w-1/3 mt-1" />
+                    <Skeleton className="h-5 w-3/4 mb-1" />
+                    <Skeleton className="h-4 w-1/2 mt-1 mb-1" />
+                    <Skeleton className="h-3 w-2/3 mt-1" />
                   </CardHeader>
                   <CardContent>
                     <Skeleton className="h-4 w-1/3" />
@@ -505,7 +543,8 @@ export default function DashboardPage() {
                 <CardTitle className="text-base">To: {ride.destination}</CardTitle>
                 <CardDescription>
                   From: {ride.origin} - Status: {ride.status.replace('_', ' ')} <br />
-                  Requested: {formatRideTimestamp(ride.createdAt)}
+                  Requested: {formatRideTimestamp(ride.createdAt)} <br/>
+                  Est. Price: ${ride.price || 'N/A'}
                 </CardDescription>
               </CardHeader>
               {ride.driverName && <CardContent><p className="text-sm">Driver: {ride.driverName}</p></CardContent>}
@@ -532,7 +571,7 @@ export default function DashboardPage() {
                     <div className="flex justify-between items-center">
                       <div>
                         <Skeleton className="h-5 w-40 mb-1" />
-                        <Skeleton className="h-4 w-60" />
+                        <Skeleton className="h-4 w-60 mb-1" />
                         <Skeleton className="h-3 w-48 mt-1" />
                       </div>
                       <Skeleton className="h-5 w-20 rounded-full" />
@@ -621,11 +660,11 @@ export default function DashboardPage() {
               {[...Array(1)].map((_, i) => (
                 <Card key={`incoming-skel-${i}`}>
                   <CardHeader>
-                    <Skeleton className="h-5 w-3/4" />
-                    <Skeleton className="h-4 w-full mt-1" />
+                    <Skeleton className="h-5 w-3/4 mb-1" />
+                    <Skeleton className="h-4 w-full mt-1 mb-1" />
                   </CardHeader>
                   <CardContent>
-                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-4 w-1/2 mb-1" />
                      <Skeleton className="h-3 w-5/6 mt-1" />
                   </CardContent>
                   <CardFooter>
@@ -730,7 +769,7 @@ export default function DashboardPage() {
                     <div className="flex justify-between items-center">
                       <div>
                         <Skeleton className="h-5 w-52 mb-1" />
-                        <Skeleton className="h-4 w-64" />
+                        <Skeleton className="h-4 w-64 mb-1" />
                          <Skeleton className="h-3 w-48 mt-1" />
                       </div>
                       <Skeleton className="h-5 w-24 rounded-full" />
@@ -804,5 +843,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
