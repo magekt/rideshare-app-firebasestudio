@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { getYogaSutraWisdom, type YogaSutraWisdomInput, type YogaSutraWisdomOutput } from '@/ai/flows/yoga-sutra-wisdom-flow';
-import { Lightbulb, MessageCircle } from 'lucide-react'; // Changed Icon
+import { Lightbulb, MessageCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function SessionPage() {
@@ -53,7 +53,7 @@ export default function SessionPage() {
           <div className="flex justify-center mb-3">
             <Lightbulb className="h-12 w-12 text-primary" />
           </div>
-          <CardTitle className="text-3xl font-bold">Your Session with Digital Dharma</CardTitle>
+          <CardTitle className="text-3xl font-bold">Your Wisdom Session</CardTitle>
           <CardDescription className="text-lg text-muted-foreground pt-2">
             Share your thoughts, questions, or reflections, and receive guidance inspired by the Yoga Sutras.
           </CardDescription>

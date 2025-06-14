@@ -1,7 +1,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Brain, MessageSquare, Zap } from 'lucide-react'; // Changed icons
+import { Brain, MessageSquare, Zap } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 
@@ -10,7 +10,7 @@ export default function HomePage() {
     <div className="container mx-auto flex flex-col items-center justify-center h-full p-4 md:p-8">
       <div className="text-center mb-12">
         <h1 className="text-4xl md:text-5xl font-bold text-primary mb-4">
-          Digital Dharma: Your Path to Inner Peace
+          AI Wisdom: Your Path to Inner Peace
         </h1>
         <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
           Discover tranquility and wisdom through AI-driven interpretations of the Yoga Sutras. Embark on a journey of self-discovery and mindful living.

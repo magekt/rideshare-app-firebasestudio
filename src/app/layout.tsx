@@ -4,14 +4,14 @@ import { GeistSans } from 'geist/font/sans';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import Link from 'next/link';
-import { Sparkles } from 'lucide-react'; // Changed icon
+import { Sparkles } from 'lucide-react';
 import AuthLinks from '@/components/AuthLinks';
 
 const geistSans = GeistSans;
 
 export const metadata: Metadata = {
-  title: 'Digital Dharma',
-  description: 'Experience tranquility and wisdom with AI-driven teachings from the Yoga Sutras.',
+  title: 'Wisdom App',
+  description: 'AI-driven teachings from the Yoga Sutras.',
 };
 
 export default function RootLayout({
@@ -27,7 +27,7 @@ export default function RootLayout({
             <Link href="/" className="flex items-center space-x-2">
               <Sparkles className="h-6 w-6 text-primary" />
               <span className="font-bold sm:inline-block text-lg md:text-xl">
-                Digital Dharma
+                Wisdom App
               </span>
             </Link>
             <AuthLinks />
