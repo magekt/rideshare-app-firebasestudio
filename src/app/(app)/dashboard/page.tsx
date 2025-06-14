@@ -12,13 +12,14 @@ import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy, Timestamp } from 'firebase/firestore';
-import { ListOrdered, History, CarFront, CheckCircle, XCircle, Clock, CreditCard, Banknote, Car } from 'lucide-react';
+import { ListOrdered, History, CarFront, CheckCircle, XCircle, Clock, Banknote, Car } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
 import ActiveRidesCard from '@/components/dashboard/ActiveRidesCard';
 import DriverModeCard from '@/components/dashboard/DriverModeCard';
 import PaymentMethodCard from '@/components/dashboard/PaymentMethodCard';
+import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
 
 interface UserData {
   uid: string;
@@ -694,48 +695,14 @@ export default function DashboardPage() {
         </Card>
       )}
       
-      <Card className="md:col-span-2">
-        <CardHeader>
-          <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> My Vehicle Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {isLoadingData && !userData?.vehicleDetails && !vehicleInput && userData.uid !== 'dummy-admin-id' ? (
-            <>
-              <Skeleton className="h-5 w-3/4 mb-3" /> 
-              <Skeleton className="h-10 w-full mb-2" />
-              <Skeleton className="h-10 w-1/3" />
-            </>
-          ) : userData?.vehicleDetails && !vehicleInput && !isLoadingData ? ( 
-             <p className="mb-2">Current: {userData.vehicleDetails}</p>
-          ) : ( 
-            (userData?.uid !== 'dummy-admin-id' && !userData?.vehicleDetails && !isLoadingData && !vehicleInput) && <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
-          )}
-           {(userData?.uid === 'dummy-admin-id' && !userData?.vehicleDetails && !vehicleInput && !isLoadingData) && (
-             <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
-          )}
-           {userData?.vehicleDetails && vehicleInput && !isLoadingData && (
-            <p className="mb-2 text-sm text-muted-foreground">Current: {userData.vehicleDetails}</p>
-           )}
-          
-          <div>
-            <Label htmlFor="vehicle-details-input">Vehicle Information</Label>
-            <Input 
-              id="vehicle-details-input" 
-              placeholder="e.g., Toyota Camry - Red - XYZ123" 
-              value={vehicleInput}
-              onChange={(e) => setVehicleInput(e.target.value)}
-              disabled={isLoadingData}
-            />
-          </div>
-          <Button 
-            onClick={handleUpdateVehicleDetails} 
-            className="w-full sm:w-auto"
-            isLoading={isLoadingData}
-          >
-            Update Vehicle Details
-          </Button>
-        </CardContent>
-      </Card>
+      <VehicleDetailsCard
+        vehicleInput={vehicleInput}
+        setVehicleInput={setVehicleInput}
+        handleUpdateVehicleDetails={handleUpdateVehicleDetails}
+        currentVehicleDetails={userData?.vehicleDetails}
+        isLoading={isLoadingData}
+        isDummyAdmin={userData.uid === 'dummy-admin-id'}
+      />
 
       <Card className="md:col-span-2">
         <CardHeader>
