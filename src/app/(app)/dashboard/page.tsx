@@ -110,7 +110,7 @@ export default function DashboardPage() {
     }
 
     if (!isFirebaseConfigured || !auth) {
-      if (clientMounted) router.push('/login'); // Ensure redirect only happens client-side
+      if (clientMounted) router.push('/login'); 
       return;
     }
     const unsubscribeAuth = auth.onAuthStateChanged(async (user) => {
@@ -140,11 +140,11 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!clientMounted || !db || !firebaseUser || !userData) {
-      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) setIsLoadingData(false); // Ensure loading stops if not dummy admin
+      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) setIsLoadingData(false); 
       return;
     }
 
-    if (userData.uid === 'dummy-admin-id') { // If dummy admin, data is already mocked
+    if (userData.uid === 'dummy-admin-id') { 
         setIsLoadingData(false);
         return;
     }
@@ -605,20 +605,30 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="flex items-center"><CarFront className="mr-2 h-5 w-5 text-primary" /> My Vehicle Details</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
           {isLoadingData && (
             <>
-              <Skeleton className="h-5 w-3/4 mb-2" />
-              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-5 w-3/4 mb-3" /> 
+              <Skeleton className="h-10 w-full mb-2" />
+              <Skeleton className="h-10 w-1/3" />
+              <Skeleton className="h-4 w-1/2 mt-1" />
             </>
           )}
-          {!isLoadingData && userData?.vehicleDetails ? (
-            <p>{userData.vehicleDetails}</p>
-          ) : null}
-          {!isLoadingData && !userData?.vehicleDetails && (
-            <p className="text-muted-foreground">No vehicle details on file.</p>
+          {!isLoadingData && (
+            <>
+              {userData?.vehicleDetails ? (
+                <p className="mb-2">Current: {userData.vehicleDetails}</p>
+              ) : (
+                <p className="text-muted-foreground mb-2">No vehicle details on file.</p>
+              )}
+              <div>
+                <Label htmlFor="new-vehicle" className="sr-only">New Vehicle Details</Label>
+                <Input id="new-vehicle" placeholder="e.g., Toyota Camry - Red - XYZ123" disabled />
+              </div>
+              <Button disabled className="w-full sm:w-auto">Update Vehicle Details</Button>
+              <p className="text-xs text-muted-foreground pt-1">Vehicle detail updates are coming soon.</p>
+            </>
           )}
-          {!isLoadingData && <div className="h-10 bg-muted rounded-md flex items-center justify-center text-muted-foreground mt-2 text-sm">Vehicle detail editing coming soon.</div>}
         </CardContent>
       </Card>
 
@@ -693,3 +703,6 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+
+    
