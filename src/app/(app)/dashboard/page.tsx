@@ -186,7 +186,6 @@ export default function DashboardPage() {
               if (fetchedUserData.paymentMethod) setPaymentMethodInput(fetchedUserData.paymentMethod);
             }
           } else {
-            // This case should ideally not happen if signup flow is correct
             toast({ title: "Error", description: "User data not found. Please try logging out and in again.", variant: "destructive" });
             if (auth) auth.signOut(); 
           }
@@ -199,7 +198,7 @@ export default function DashboardPage() {
       setIsLoadingUser(false);
     });
     return () => unsubscribeAuth();
-  }, [clientMounted, router]);
+  }, [clientMounted]);
 
   React.useEffect(() => {
     if (!clientMounted) return;
@@ -260,7 +259,7 @@ export default function DashboardPage() {
         }, (error) => { console.error("Error fetching incoming requests:", error); toast({title: "Error", description: "Could not fetch incoming requests.", variant: "destructive"}); setIncomingRequestsInitiallyLoaded(true); }));
       } else {
         setIncomingRideRequests([]);
-        setIncomingRequestsInitiallyLoaded(true); // Mark as loaded even if offline and empty
+        setIncomingRequestsInitiallyLoaded(true); 
       }
 
       const activeDriverRideQuery = query(
@@ -310,7 +309,7 @@ export default function DashboardPage() {
                 setIsLoadingData(false);
             }
         } else { 
-            if (coreDriverDataLoaded) { // If offline, incoming requests are not "needed" for loading to complete
+            if (coreDriverDataLoaded) { 
                 setIsLoadingData(false);
             }
         }
@@ -480,7 +479,7 @@ export default function DashboardPage() {
                   if (newStatus === 'cancelled') { 
                       setRiderRideHistory(prev => [updatedRide, ...prev]); 
                       setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId)); 
-                  } else if (newStatus === 'in_progress'){ // Though rider typically only cancels
+                  } else if (newStatus === 'in_progress'){ 
                       setActiveRiderRides(prevRides => prevRides.map(r => r.id === rideId ? updatedRide : r));
                   }
               }
