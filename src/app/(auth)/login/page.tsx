@@ -26,8 +26,10 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 // --- START DEVELOPMENT ONLY DUMMY ADMIN ---
-const DUMMY_ADMIN_EMAIL = 'admin@example.com';
+const DUMMY_ADMIN_RIDER_EMAIL = 'admin-rider@example.com';
+const DUMMY_ADMIN_DRIVER_EMAIL = 'admin-driver@example.com';
 const DUMMY_ADMIN_PASSWORD = 'adminpassword';
+const DUMMY_ADMIN_STORAGE_KEY = 'simulatedDummyAdminRole';
 // --- END DEVELOPMENT ONLY DUMMY ADMIN ---
 
 export default function LoginPage() {
@@ -52,14 +54,27 @@ export default function LoginPage() {
     setIsLoading(true);
 
     // --- START DEVELOPMENT ONLY DUMMY ADMIN ---
-    if (data.email === DUMMY_ADMIN_EMAIL && data.password === DUMMY_ADMIN_PASSWORD) {
-      toast({
-        title: 'Dummy Admin Login Successful',
-        description: "Welcome, Admin! (DEV MODE)",
-      });
-      router.push('/dashboard');
-      setIsLoading(false);
-      return;
+    if (clientMounted) { // localStorage is a client-side API
+      if (data.email === DUMMY_ADMIN_RIDER_EMAIL && data.password === DUMMY_ADMIN_PASSWORD) {
+        localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, 'rider');
+        toast({
+          title: 'Dummy Admin Rider Login Successful',
+          description: "Welcome, Admin! (Rider View - DEV MODE)",
+        });
+        router.push('/dashboard');
+        setIsLoading(false);
+        return;
+      }
+      if (data.email === DUMMY_ADMIN_DRIVER_EMAIL && data.password === DUMMY_ADMIN_PASSWORD) {
+        localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, 'driver');
+        toast({
+          title: 'Dummy Admin Driver Login Successful',
+          description: "Welcome, Admin! (Driver View - DEV MODE)",
+        });
+        router.push('/dashboard');
+        setIsLoading(false);
+        return;
+      }
     }
     // --- END DEVELOPMENT ONLY DUMMY ADMIN ---
 
@@ -87,7 +102,7 @@ export default function LoginPage() {
         switch (error.code) {
           case 'auth/invalid-api-key':
           case 'auth/api-key-not-valid':
-          case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.': // Matching the specific error log
+          case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
             errorMessage = 'Firebase API Key is not valid. Please check your environment configuration (.env.local) or Firebase project settings.';
             break;
           case 'auth/invalid-credential':
@@ -142,7 +157,9 @@ export default function LoginPage() {
     );
   }
 
-  if (!isFirebaseConfigured && !(DUMMY_ADMIN_EMAIL && DUMMY_ADMIN_PASSWORD)) { // Allow dummy login even if firebase is not configured
+  const allowDummyLogin = DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL && DUMMY_ADMIN_PASSWORD;
+
+  if (!isFirebaseConfigured && !allowDummyLogin) { 
     return (
       <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
         <FirebaseNotConfiguredCard featureName="Login" />
@@ -187,7 +204,7 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading || (!clientMounted && !(DUMMY_ADMIN_EMAIL && DUMMY_ADMIN_PASSWORD))}>
+              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading || (!clientMounted && !allowDummyLogin)}>
                 Login
               </Button>
             </form>

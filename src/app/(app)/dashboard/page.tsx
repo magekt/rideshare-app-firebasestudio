@@ -41,6 +41,7 @@ interface RideRequest {
   price?: number;
 }
 
+const DUMMY_ADMIN_STORAGE_KEY = 'simulatedDummyAdminRole';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -68,6 +69,43 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!clientMounted) return;
+
+    const simulatedRole = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY);
+    if (simulatedRole) {
+      const role = simulatedRole as 'rider' | 'driver';
+      const dummyEmail = role === 'rider' ? 'admin-rider@example.com' : 'admin-driver@example.com';
+      
+      const mockUserData: UserData = {
+        uid: 'dummy-admin-id',
+        email: dummyEmail,
+        displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
+        role: role,
+        isOnline: role === 'driver' ? true : undefined,
+      };
+      setUserData(mockUserData);
+
+      const mockFirebaseUser = {
+          uid: 'dummy-admin-id',
+          email: dummyEmail,
+          displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
+          emailVerified: true, isAnonymous: false, metadata: {},
+          providerData: [], providerId: 'password', refreshToken: '', tenantId: null,
+          delete: async () => {}, getIdToken: async () => 'dummy-token',
+          getIdTokenResult: async () => ({ token: 'dummy-token' } as any),
+          reload: async () => {}, toJSON: () => ({}),
+          photoURL: null, phoneNumber: null,
+      } as FirebaseUser;
+      setFirebaseUser(mockFirebaseUser);
+      
+      if (role === 'driver') {
+        setIsDriverOnline(mockUserData.isOnline || false);
+      }
+      
+      setIsLoadingUser(false);
+      setIsLoadingData(false); // Since no real data fetching for dummy
+      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clean up
+      return; 
+    }
 
     if (!isFirebaseConfigured || !auth) {
       router.push('/login');
@@ -100,11 +138,17 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!clientMounted || !db || !firebaseUser || !userData) {
-      if (clientMounted) setIsLoadingData(false);
+      if (clientMounted && !(localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY+'_consumed'))) setIsLoadingData(false); // Avoid flicker for dummy admin
       return;
     }
-    setIsLoadingData(true);
 
+    // For dummy admin, data fetching listeners are skipped as data is mocked or not applicable
+    if (userData.uid === 'dummy-admin-id') {
+        setIsLoadingData(false);
+        return;
+    }
+    
+    setIsLoadingData(true);
     let unsubscribers: (() => void)[] = [];
 
     if (userData.role === 'rider') {
@@ -170,6 +214,11 @@ export default function DashboardPage() {
 
 
   const handleRequestRide = async () => {
+    if (userData?.uid === 'dummy-admin-id') {
+      toast({ title: "Dummy Admin Action", description: "Ride request simulated (no actual Firebase call).", variant: "default" });
+      setOrigin(''); setDestination('');
+      return;
+    }
     if (!db || !firebaseUser || !userData || !origin || !destination) {
       toast({ title: "Missing Information", description: "Please fill in origin and destination.", variant: "destructive" });
       return;
@@ -197,6 +246,11 @@ export default function DashboardPage() {
   };
 
   const handleToggleOnlineStatus = async (online: boolean) => {
+    if (userData?.uid === 'dummy-admin-id') {
+      setIsDriverOnline(online);
+      toast({ title: `Dummy Admin: Driver Status ${online ? "Online" : "Offline"}`, description: "Status change simulated.", variant: "default" });
+      return;
+    }
     if (!db || !firebaseUser) return;
     setIsLoadingData(true);
     const userDocRef = doc(db, 'users', firebaseUser.uid);
@@ -212,6 +266,16 @@ export default function DashboardPage() {
   };
 
   const handleAcceptRide = async (rideId: string) => {
+     if (userData?.uid === 'dummy-admin-id') {
+        toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
+        // Potentially mock moving a request to an active ride for UI review
+        const requestToMove = incomingRideRequests.find(r => r.id === rideId);
+        if(requestToMove) {
+            setActiveDriverRide({...requestToMove, status: 'accepted', driverId: 'dummy-admin-id', driverName: userData.displayName});
+            setIncomingRideRequests(prev => prev.filter(r => r.id !== rideId));
+        }
+        return;
+     }
      if (!db || !firebaseUser || !userData) return;
      setIsLoadingData(true);
      const rideDocRef = doc(db, 'rides', rideId);
@@ -230,6 +294,26 @@ export default function DashboardPage() {
   };
 
   const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
+    if (userData?.uid === 'dummy-admin-id') {
+      toast({ title: "Dummy Admin Action", description: `Simulated updating ride ${rideId} to ${newStatus}.`, variant: "default" });
+       if (activeDriverRide && activeDriverRide.id === rideId) {
+            if (newStatus === 'completed' || newStatus === 'cancelled') {
+                setDriverTripHistory(prev => [{...activeDriverRide, status: newStatus}, ...prev]);
+                setActiveDriverRide(null);
+            } else {
+                setActiveDriverRide({...activeDriverRide, status: newStatus});
+            }
+        } else if (activeRiderRides.find(r => r.id === rideId)) {
+             if (newStatus === 'cancelled') {
+                setActiveRiderRides(prev => prev.filter(r => r.id !== rideId));
+                // Mock adding to history for rider cancelling a pending request
+                const rideToCancel = activeRiderRides.find(r => r.id === rideId);
+                if(rideToCancel) setRiderRideHistory(prev => [{...rideToCancel, status: 'cancelled'}, ...prev]);
+
+            }
+        }
+      return;
+    }
     if (!db) return;
     setIsLoadingData(true);
     const rideDocRef = doc(db, 'rides', rideId);
@@ -270,7 +354,7 @@ export default function DashboardPage() {
     return renderSkeletons();
   }
   
-  if (!isFirebaseConfigured) {
+  if (!isFirebaseConfigured && userData?.uid !== 'dummy-admin-id') {
     return (
       <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
         <FirebaseNotConfiguredCard featureName="Dashboard" />
@@ -278,8 +362,8 @@ export default function DashboardPage() {
     );
   }
 
-  if (!userData) { // User data not loaded yet, or user not found after check
-     return renderSkeletons(); // Or a more specific "user not found" message
+  if (!userData) { 
+     return renderSkeletons(); 
   }
 
   const RiderView = () => (
@@ -478,13 +562,15 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="container mx-auto p-4 md:p-8">
+    <div className="container mx-auto p-4 md:p-8 h-full flex flex-col">
       <div className="mb-8">
         <h1 className="text-3xl font-bold">Welcome, {userData.displayName}!</h1>
         <p className="text-muted-foreground">Here's your RideShare dashboard.</p>
       </div>
       
-      {userData.role === 'rider' ? <RiderView /> : <DriverView />}
+      <div className="flex-1">
+        {userData.role === 'rider' ? <RiderView /> : <DriverView />}
+      </div>
       
     </div>
   );
