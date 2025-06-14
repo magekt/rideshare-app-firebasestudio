@@ -13,7 +13,7 @@ export default function HomePage() {
           AI Wisdom: Your Path to Inner Peace
         </h1>
         <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-          Discover tranquility and wisdom through AI-driven interpretations of the Yoga Sutras. Embark on a journey of self-discovery and mindful living.
+          Discover tranquility and wisdom through AI-driven interpretations of ancient texts. Embark on a journey of self-discovery and mindful living.
         </p>
       </div>
 
@@ -44,7 +44,7 @@ export default function HomePage() {
             <CardTitle>AI-Powered Wisdom</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Engage with an AI that offers insights from the Yoga Sutras, tailored to your queries.</CardDescription>
+            <CardDescription>Engage with an AI that offers insights from ancient texts, tailored to your queries.</CardDescription>
           </CardContent>
         </Card>
         <Card>
@@ -55,7 +55,7 @@ export default function HomePage() {
             <CardTitle>Voice & Text Interaction</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Communicate naturally with the digital guru through voice or text input for a seamless experience.</CardDescription>
+            <CardDescription>Communicate naturally with the AI through voice or text input for a seamless experience.</CardDescription>
           </CardContent>
         </Card>
         <Card>
@@ -66,7 +66,7 @@ export default function HomePage() {
             <CardTitle>Immersive Learning</CardTitle>
           </CardHeader>
           <CardContent>
-            <CardDescription>Experience teachings through calming visuals and (soon) generated video content of the digital guru.</CardDescription>
+            <CardDescription>Experience teachings through calming visuals and (soon) generated video content from the AI guide.</CardDescription>
           </CardContent>
         </Card>
       </div>
