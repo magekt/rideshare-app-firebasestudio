@@ -224,6 +224,21 @@ export default function DashboardPage() {
       return;
     }
     setIsLoadingData(true);
+    
+    let estimatedPrice;
+    switch (rideType) {
+      case 'xl':
+        estimatedPrice = Math.floor(Math.random() * 20) + 20; // $20 - $39
+        break;
+      case 'premium':
+        estimatedPrice = Math.floor(Math.random() * 30) + 30; // $30 - $59
+        break;
+      case 'standard':
+      default:
+        estimatedPrice = Math.floor(Math.random() * 15) + 10; // $10 - $24
+        break;
+    }
+
     try {
       await addDoc(collection(db, 'rides'), {
         riderId: firebaseUser.uid,
@@ -233,7 +248,7 @@ export default function DashboardPage() {
         rideType,
         status: 'pending',
         createdAt: serverTimestamp(),
-        price: Math.floor(Math.random() * 20) + 5, 
+        price: estimatedPrice, 
       });
       toast({ title: "Ride Requested", description: "Searching for available drivers." });
       setOrigin('');
@@ -305,11 +320,11 @@ export default function DashboardPage() {
             }
         } else if (activeRiderRides.find(r => r.id === rideId)) {
              if (newStatus === 'cancelled') {
-                setActiveRiderRides(prev => prev.filter(r => r.id !== rideId));
-                // Mock adding to history for rider cancelling a pending request
                 const rideToCancel = activeRiderRides.find(r => r.id === rideId);
-                if(rideToCancel) setRiderRideHistory(prev => [{...rideToCancel, status: 'cancelled'}, ...prev]);
-
+                if(rideToCancel) {
+                  setRiderRideHistory(prev => [{...rideToCancel, status: 'cancelled'}, ...prev]);
+                  setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
+                }
             }
         }
       return;
@@ -438,7 +453,7 @@ export default function DashboardPage() {
                 <div className="flex justify-between items-center">
                   <div>
                     <p className="font-semibold">To: {ride.destination}</p>
-                    <p className="text-sm text-muted-foreground">From: {ride.origin} - ${ride.price || 'N/A'}</p>
+                    <p className="text-sm text-muted-foreground">From: {ride.origin} - Est. Price: ${ride.price || 'N/A'}</p>
                   </div>
                   <span className={`px-2 py-1 text-xs rounded-full ${ride.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                     {ride.status.replace('_', ' ')}
@@ -490,7 +505,7 @@ export default function DashboardPage() {
                 <CardTitle className="text-base">New Request!</CardTitle>
                 <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
               </CardHeader>
-              <CardContent><p className="text-sm">Rider: {ride.riderName} | Type: {ride.rideType}</p></CardContent>
+              <CardContent><p className="text-sm">Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price || 'N/A'}</p></CardContent>
               <CardFooter>
                 <Button size="sm" onClick={() => handleAcceptRide(ride.id)} isLoading={isLoadingData} disabled={isLoadingData || !!activeDriverRide}>Accept Ride</Button>
               </CardFooter>
@@ -503,7 +518,7 @@ export default function DashboardPage() {
         <Card className="md:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center"><Car className="mr-2 h-5 w-5 text-primary" />My Current Ride</CardTitle>
-            <CardDescription>Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}.</CardDescription>
+            <CardDescription>Ride from {activeDriverRide.origin} to {activeDriverRide.destination} for {activeDriverRide.riderName}. Price: ${activeDriverRide.price || 'N/A'}</CardDescription>
           </CardHeader>
           <CardContent>
             <p>Status: <span className="font-semibold">{activeDriverRide.status.replace('_', ' ')}</span></p>
@@ -575,3 +590,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
