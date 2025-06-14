@@ -80,12 +80,6 @@ export default function DashboardPage() {
   const [vehicleInput, setVehicleInput] = React.useState('');
   const [payoutSettingsInput, setPayoutSettingsInput] = React.useState('');
 
-  const [activeRidesInitiallyLoaded, setActiveRidesInitiallyLoaded] = React.useState(false);
-  const [riderHistoryInitiallyLoaded, setRiderHistoryInitiallyLoaded] = React.useState(false);
-  const [incomingRequestsInitiallyLoaded, setIncomingRequestsInitiallyLoaded] = React.useState(false);
-  const [activeDriverRideInitiallyLoaded, setActiveDriverRideInitiallyLoaded] = React.useState(false);
-  const [driverHistoryInitiallyLoaded, setDriverHistoryInitiallyLoaded] = React.useState(false);
-
   const [isTogglingOnlineStatus, setIsTogglingOnlineStatus] = React.useState(false);
   const [acceptingRideId, setAcceptingRideId] = React.useState<string | null>(null);
   const [updatingRideStatusId, setUpdatingRideStatusId] = React.useState<string | null>(null);
@@ -202,127 +196,136 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!clientMounted) return;
+
     if (userData?.uid === 'dummy-admin-id') {
-      setIsLoadingData(false);
+      setIsLoadingData(false); // Dummy admin data is pre-set, no further loading needed
       return;
     }
 
     if (!db || !auth || !firebaseUser || !userData) {
-      if ((!db || !auth) && firebaseUser && userData) {
-        console.warn("Dashboard: Firebase db or auth not available for real user data fetching.");
-      }
+      // If essential Firebase services or user data aren't available for a real user,
+      // isLoadingData might remain true from a previous state or not be explicitly set to false here.
+      // The main page rendering logic handles !userData by showing page skeletons or FirebaseNotConfiguredCard.
       return;
     }
 
     setIsLoadingData(true);
-    setActiveRidesInitiallyLoaded(false);
-    setRiderHistoryInitiallyLoaded(false);
-    setIncomingRequestsInitiallyLoaded(false);
-    setActiveDriverRideInitiallyLoaded(false);
-    setDriverHistoryInitiallyLoaded(false);
-
-    let unsubscribers: (() => void)[] = [];
+    const unsubscribers: (() => void)[] = [];
+    const promises: Promise<void>[] = [];
 
     if (userData.role === 'rider') {
-      const activeRidesQuery = query(
-        collection(db, 'rides'),
-        where('riderId', '==', firebaseUser.uid),
-        where('status', 'in', ['pending', 'accepted', 'in_progress']),
-        orderBy('createdAt', 'desc')
-      );
-      unsubscribers.push(onSnapshot(activeRidesQuery, (snapshot) => {
-        setActiveRiderRides(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
-        setActiveRidesInitiallyLoaded(true);
-      }, (error) => { console.error("Error fetching active rider rides:", error); toast({title: "Error", description: "Could not fetch active rides.", variant: "destructive"}); setActiveRidesInitiallyLoaded(true); }));
+      promises.push(new Promise<void>((resolve) => {
+        const activeRidesQuery = query(
+          collection(db, 'rides'),
+          where('riderId', '==', firebaseUser.uid),
+          where('status', 'in', ['pending', 'accepted', 'in_progress']),
+          orderBy('createdAt', 'desc')
+        );
+        const unsubscribe = onSnapshot(activeRidesQuery, (snapshot) => {
+          setActiveRiderRides(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
+          resolve();
+        }, (error) => {
+          console.error("Error fetching active rider rides:", error);
+          toast({title: "Error", description: "Could not fetch active rides.", variant: "destructive"});
+          setActiveRiderRides([]);
+          resolve(); // Resolve even on error to not block Promise.allSettled
+        });
+        unsubscribers.push(unsubscribe);
+      }));
 
-      const historyRidesQuery = query(
-        collection(db, 'rides'),
-        where('riderId', '==', firebaseUser.uid),
-        where('status', 'in', ['completed', 'cancelled']),
-        orderBy('createdAt', 'desc')
-      );
-      unsubscribers.push(onSnapshot(historyRidesQuery, (snapshot) => {
-        setRiderRideHistory(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
-        setRiderHistoryInitiallyLoaded(true);
-      }, (error) => { console.error("Error fetching rider history:", error); toast({title: "Error", description: "Could not fetch ride history.", variant: "destructive"}); setRiderHistoryInitiallyLoaded(true);}));
+      promises.push(new Promise<void>((resolve) => {
+        const historyRidesQuery = query(
+          collection(db, 'rides'),
+          where('riderId', '==', firebaseUser.uid),
+          where('status', 'in', ['completed', 'cancelled']),
+          orderBy('createdAt', 'desc')
+        );
+        const unsubscribe = onSnapshot(historyRidesQuery, (snapshot) => {
+          setRiderRideHistory(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
+          resolve();
+        }, (error) => {
+          console.error("Error fetching rider history:", error);
+          toast({title: "Error", description: "Could not fetch ride history.", variant: "destructive"});
+          setRiderRideHistory([]);
+          resolve();
+        });
+        unsubscribers.push(unsubscribe);
+      }));
 
     } else if (userData.role === 'driver') {
       if (isDriverOnline) {
-        const requestsQuery = query(
-          collection(db, 'rides'),
-          where('status', '==', 'pending'),
-          orderBy('createdAt', 'asc')
-        );
-        unsubscribers.push(onSnapshot(requestsQuery, (snapshot) => {
-          setIncomingRideRequests(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
-          setIncomingRequestsInitiallyLoaded(true);
-        }, (error) => { console.error("Error fetching incoming requests:", error); toast({title: "Error", description: "Could not fetch incoming requests.", variant: "destructive"}); setIncomingRequestsInitiallyLoaded(true); }));
+        promises.push(new Promise<void>((resolve) => {
+          const requestsQuery = query(
+            collection(db, 'rides'),
+            where('status', '==', 'pending'),
+            orderBy('createdAt', 'asc')
+          );
+          const unsubscribe = onSnapshot(requestsQuery, (snapshot) => {
+            setIncomingRideRequests(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
+            resolve();
+          }, (error) => {
+            console.error("Error fetching incoming requests:", error);
+            toast({title: "Error", description: "Could not fetch incoming requests.", variant: "destructive"});
+            setIncomingRideRequests([]);
+            resolve();
+          });
+          unsubscribers.push(unsubscribe);
+        }));
       } else {
-        setIncomingRideRequests([]);
-        setIncomingRequestsInitiallyLoaded(true);
+        setIncomingRideRequests([]); // Clear requests if driver is offline
       }
 
-      const activeDriverRideQuery = query(
-        collection(db, 'rides'),
-        where('driverId', '==', firebaseUser.uid),
-        where('status', 'in', ['accepted', 'in_progress'])
-      );
-      unsubscribers.push(onSnapshot(activeDriverRideQuery, (snapshot) => {
-        if (!snapshot.empty) {
-          setActiveDriverRide({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as RideRequest);
-        } else {
+      promises.push(new Promise<void>((resolve) => {
+        const activeDriverRideQuery = query(
+          collection(db, 'rides'),
+          where('driverId', '==', firebaseUser.uid),
+          where('status', 'in', ['accepted', 'in_progress'])
+        );
+        const unsubscribe = onSnapshot(activeDriverRideQuery, (snapshot) => {
+          if (!snapshot.empty) {
+            setActiveDriverRide({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as RideRequest);
+          } else {
+            setActiveDriverRide(null);
+          }
+          resolve();
+        }, (error) => {
+          console.error("Error fetching active driver ride:", error);
+          toast({title: "Error", description: "Could not fetch active ride.", variant: "destructive"});
           setActiveDriverRide(null);
-        }
-        setActiveDriverRideInitiallyLoaded(true);
-      }, (error) => { console.error("Error fetching active driver ride:", error); toast({title: "Error", description: "Could not fetch active ride.", variant: "destructive"}); setActiveDriverRideInitiallyLoaded(true); }));
+          resolve();
+        });
+        unsubscribers.push(unsubscribe);
+      }));
 
-       const driverHistoryQuery = query(
-        collection(db, 'rides'),
-        where('driverId', '==', firebaseUser.uid),
-        where('status', 'in', ['completed', 'cancelled']),
-        orderBy('createdAt', 'desc')
-      );
-      unsubscribers.push(onSnapshot(driverHistoryQuery, (snapshot) => {
-        setDriverTripHistory(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
-        setDriverHistoryInitiallyLoaded(true);
-      }, (error) => { console.error("Error fetching driver history:", error); toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"}); setDriverHistoryInitiallyLoaded(true); }));
+      promises.push(new Promise<void>((resolve) => {
+         const driverHistoryQuery = query(
+          collection(db, 'rides'),
+          where('driverId', '==', firebaseUser.uid),
+          where('status', 'in', ['completed', 'cancelled']),
+          orderBy('createdAt', 'desc')
+        );
+        const unsubscribe = onSnapshot(driverHistoryQuery, (snapshot) => {
+          setDriverTripHistory(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as RideRequest)));
+          resolve();
+        }, (error) => {
+          console.error("Error fetching driver history:", error);
+          toast({title: "Error", description: "Could not fetch trip history.", variant: "destructive"});
+          setDriverTripHistory([]);
+          resolve();
+        });
+        unsubscribers.push(unsubscribe);
+      }));
     }
+
+    Promise.allSettled(promises).then(() => {
+      // Check if component is still mounted or relevant before setting state
+      // This effect's cleanup function (unsubscribers) handles listener removal.
+      // React handles stale state updates gracefully for unmounted components.
+      setIsLoadingData(false);
+    });
 
     return () => unsubscribers.forEach(unsub => unsub());
   }, [clientMounted, firebaseUser, userData, isDriverOnline]);
-
-
-  React.useEffect(() => {
-    if (!userData || userData.uid === 'dummy-admin-id') {
-        setIsLoadingData(false);
-        return;
-    }
-
-    if (userData.role === 'rider') {
-        if (activeRidesInitiallyLoaded && riderHistoryInitiallyLoaded) {
-            setIsLoadingData(false);
-        }
-    } else if (userData.role === 'driver') {
-        const coreDriverDataLoaded = activeDriverRideInitiallyLoaded && driverHistoryInitiallyLoaded;
-        if (isDriverOnline) {
-            if (coreDriverDataLoaded && incomingRequestsInitiallyLoaded) {
-                setIsLoadingData(false);
-            }
-        } else {
-            if (coreDriverDataLoaded) {
-                setIsLoadingData(false);
-            }
-        }
-    }
-  }, [
-    userData,
-    isDriverOnline,
-    activeRidesInitiallyLoaded,
-    riderHistoryInitiallyLoaded,
-    incomingRequestsInitiallyLoaded,
-    activeDriverRideInitiallyLoaded,
-    driverHistoryInitiallyLoaded
-  ]);
 
 
   const handleRequestRide = async () => {
@@ -413,7 +416,7 @@ export default function DashboardPage() {
       if (!db || !firebaseUser) return;
       const userDocRef = doc(db, 'users', firebaseUser.uid);
       await updateDoc(userDocRef, { isOnline: online });
-      setIsDriverOnline(online);
+      setIsDriverOnline(online); // This will trigger the data fetching useEffect to re-run
       toast({ title: `Driver Status: ${online ? "Online" : "Offline"}`, description: online ? "You are now receiving ride requests." : "You are no longer receiving requests." });
     } catch (error) {
       console.error("Error updating status: ", error);
@@ -476,11 +479,14 @@ export default function DashboardPage() {
               if (rideToUpdateIndex !== -1) {
                   const rideToUpdate = activeRiderRides[rideToUpdateIndex];
                   const updatedRide = {...rideToUpdate, status: newStatus, updatedAt: new Date()};
-                  if (newStatus === 'cancelled') {
+                  if (newStatus === 'cancelled') { // Also applies to completed for riders from their perspective
                       setRiderRideHistory(prev => [updatedRide, ...prev]);
                       setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
-                  } else if (newStatus === 'in_progress'){
+                  } else if (newStatus === 'in_progress'){ // Typically only drivers set to in_progress
                       setActiveRiderRides(prevRides => prevRides.map(r => r.id === rideId ? updatedRide : r));
+                  } else if (newStatus === 'completed') { // If a rider action could complete a ride
+                       setRiderRideHistory(prev => [updatedRide, ...prev]);
+                       setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
                   }
               }
           }
@@ -805,5 +811,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
