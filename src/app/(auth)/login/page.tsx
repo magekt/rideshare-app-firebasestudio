@@ -54,22 +54,13 @@ export default function LoginPage() {
     setIsLoading(true);
 
     // --- START DEVELOPMENT ONLY DUMMY ADMIN ---
-    if (clientMounted) { // localStorage is a client-side API
-      if (data.email === DUMMY_ADMIN_RIDER_EMAIL && data.password === DUMMY_ADMIN_PASSWORD) {
-        localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, 'rider');
+    if (clientMounted) { 
+      if ((data.email === DUMMY_ADMIN_RIDER_EMAIL || data.email === DUMMY_ADMIN_DRIVER_EMAIL) && data.password === DUMMY_ADMIN_PASSWORD) {
+        const role = data.email === DUMMY_ADMIN_RIDER_EMAIL ? 'rider' : 'driver';
+        localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, role);
         toast({
-          title: 'Dummy Admin Rider Login Successful',
-          description: "Welcome, Admin! (Rider View - DEV MODE)",
-        });
-        router.push('/dashboard');
-        setIsLoading(false);
-        return;
-      }
-      if (data.email === DUMMY_ADMIN_DRIVER_EMAIL && data.password === DUMMY_ADMIN_PASSWORD) {
-        localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, 'driver');
-        toast({
-          title: 'Dummy Admin Driver Login Successful',
-          description: "Welcome, Admin! (Driver View - DEV MODE)",
+          title: `Dummy Admin ${role.charAt(0).toUpperCase() + role.slice(1)} Login Successful`,
+          description: `Welcome, Admin! (${role.charAt(0).toUpperCase() + role.slice(1)} View - DEV MODE)`,
         });
         router.push('/dashboard');
         setIsLoading(false);
@@ -157,7 +148,7 @@ export default function LoginPage() {
     );
   }
 
-  const allowDummyLogin = DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL && DUMMY_ADMIN_PASSWORD;
+  const allowDummyLogin = (DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL && DUMMY_ADMIN_PASSWORD);
 
   if (!isFirebaseConfigured && !allowDummyLogin) { 
     return (
@@ -166,7 +157,7 @@ export default function LoginPage() {
       </div>
     );
   }
-
+  
   return (
     <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
       <Card className="w-full max-w-md">
@@ -204,7 +195,7 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading || (!clientMounted && !allowDummyLogin)}>
+              <Button type="submit" className="w-full" isLoading={isLoading} disabled={isLoading}>
                 Login
               </Button>
             </form>
