@@ -122,6 +122,7 @@ export default function DashboardPage() {
       if (role === 'driver') {
         if (mockUserData.vehicleDetails) setVehicleInput(mockUserData.vehicleDetails);
         if (mockUserData.payoutDetails) setPayoutSettingsInput(mockUserData.payoutDetails);
+        setIsDriverOnline(mockUserData.isOnline || false);
       }
       if (role === 'rider' && mockUserData.paymentMethod) {
         setPaymentMethodInput(mockUserData.paymentMethod);
@@ -145,7 +146,6 @@ export default function DashboardPage() {
       setFirebaseUser(mockFirebaseUser);
 
       if (role === 'driver') {
-        setIsDriverOnline(mockUserData.isOnline || false);
         setIncomingRideRequests([
              { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15, updatedAt: new Date() },
              { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(Date.now() - 3600000), price: 25, updatedAt: new Date(Date.now() - 3600000) },
@@ -208,7 +208,7 @@ export default function DashboardPage() {
             }
           } else {
             toast({ title: "Error", description: "User data not found. Please try logging out and in again.", variant: "destructive" });
-            if (auth) auth.signOut(); 
+            if (isFirebaseConfigured && auth) auth.signOut(); 
           }
         }
       } else {
