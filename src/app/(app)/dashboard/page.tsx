@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
@@ -19,6 +18,7 @@ import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
 import ActiveRidesCard from '@/components/dashboard/ActiveRidesCard';
 import DriverModeCard from '@/components/dashboard/DriverModeCard';
+import PaymentMethodCard from '@/components/dashboard/PaymentMethodCard';
 
 interface UserData {
   uid: string;
@@ -598,48 +598,14 @@ export default function DashboardPage() {
           )))}
         </CardContent>
       </Card>
-       <Card className="md:col-span-2">
-        <CardHeader>
-          <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" /> Payment Method</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {isLoadingData && !userData?.paymentMethod && !paymentMethodInput && userData.uid !== 'dummy-admin-id' ? (
-            <>
-             <Skeleton className="h-5 w-1/2 mb-3" />
-             <Skeleton className="h-10 w-full mb-2" />
-             <Skeleton className="h-10 w-1/3" />
-            </>
-          ) : userData?.paymentMethod && !paymentMethodInput && !isLoadingData ? (
-            <p className="mb-2">Current: {userData.paymentMethod}</p>
-          ) : (
-             (userData?.uid !== 'dummy-admin-id' && !userData?.paymentMethod && !isLoadingData && !paymentMethodInput) && <p className="text-muted-foreground mb-2">No payment method on file.</p>
-          )}
-          {(userData?.uid === 'dummy-admin-id' && !userData?.paymentMethod && !paymentMethodInput && !isLoadingData) && (
-            <p className="text-muted-foreground mb-2">No payment method on file.</p>
-          )}
-          {userData?.paymentMethod && paymentMethodInput && !isLoadingData && (
-            <p className="mb-2 text-sm text-muted-foreground">Current: {userData.paymentMethod}</p>
-           )}
-          
-          <div>
-            <Label htmlFor="payment-method-input">Payment Information</Label>
-            <Input 
-              id="payment-method-input" 
-              placeholder="e.g., Visa ending in 1234" 
-              value={paymentMethodInput}
-              onChange={(e) => setPaymentMethodInput(e.target.value)}
-              disabled={isLoadingData}
-            />
-          </div>
-          <Button 
-            onClick={handleUpdatePaymentMethod} 
-            className="w-full sm:w-auto"
-            isLoading={isLoadingData}
-          >
-            Update Payment Method
-          </Button>
-        </CardContent>
-      </Card>
+      <PaymentMethodCard 
+        paymentMethodInput={paymentMethodInput}
+        setPaymentMethodInput={setPaymentMethodInput}
+        handleUpdatePaymentMethod={handleUpdatePaymentMethod}
+        currentPaymentMethod={userData?.paymentMethod}
+        isLoading={isLoadingData}
+        isDummyAdmin={userData.uid === 'dummy-admin-id'}
+      />
     </div>
   );
 
@@ -821,17 +787,8 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-           {isLoadingData && userData.uid !== 'dummy-admin-id' ? ( 
-            <>
-             <Skeleton className="h-5 w-3/4 mb-2" />
-             <Skeleton className="h-4 w-1/2" />
-            </>
-          ) : (
-            <>
-              <p className="text-muted-foreground">No payout settings on file currently.</p>
-              <p className="text-sm text-muted-foreground">Payout settings management is coming soon.</p>
-            </>
-          )}
+          <p className="text-muted-foreground">No payout settings on file currently.</p>
+          <p className="text-sm text-muted-foreground">Payout settings management is coming soon.</p>
         </CardContent>
       </Card>
     </div>
@@ -851,3 +808,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
