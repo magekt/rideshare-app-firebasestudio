@@ -101,6 +101,19 @@ export default function DashboardPage() {
       
       if (role === 'driver') {
         setIsDriverOnline(mockUserData.isOnline || false);
+        // Pre-populate some dummy incoming requests for dummy driver
+        setIncomingRideRequests([
+            { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15 },
+            { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(), price: 25 },
+        ]);
+      } else if (role === 'rider') {
+        // Pre-populate some dummy active rides for dummy rider
+        setActiveRiderRides([
+            { id: 'dummy-active-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'My Home', destination: 'Work', rideType: 'standard', status: 'accepted', driverId: 'driver-dummy-x', driverName: 'Driver X', createdAt: new Date(), price: 18 },
+        ]);
+        setRiderRideHistory([
+             { id: 'dummy-history-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'Previous Spot', destination: 'Old Hangout', rideType: 'premium', status: 'completed', driverId: 'driver-dummy-y', driverName: 'Driver Y', createdAt: new Date(Date.now() - 86400000), price: 35 },
+        ]);
       }
       
       setIsLoadingUser(false);
@@ -217,6 +230,18 @@ export default function DashboardPage() {
   const handleRequestRide = async () => {
     if (userData?.uid === 'dummy-admin-id') {
       toast({ title: "Dummy Admin Action", description: "Ride request simulated (no actual Firebase call).", variant: "default" });
+      const newRide: RideRequest = {
+        id: `dummy-ride-${Date.now()}`,
+        riderId: 'dummy-admin-id',
+        riderName: userData.displayName,
+        origin,
+        destination,
+        rideType,
+        status: 'pending',
+        createdAt: new Date(),
+        price: Math.floor(Math.random() * 15) + 10,
+      };
+      setActiveRiderRides(prev => [newRide, ...prev]);
       setOrigin(''); setDestination('');
       return;
     }
@@ -282,12 +307,14 @@ export default function DashboardPage() {
   };
 
   const handleAcceptRide = async (rideId: string) => {
-     if (userData?.uid === 'dummy-admin-id') {
+     if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
         toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
         const requestToMove = incomingRideRequests.find(r => r.id === rideId);
-        if(requestToMove) {
+        if(requestToMove && !activeDriverRide) { // Only accept if no active ride
             setActiveDriverRide({...requestToMove, status: 'accepted', driverId: 'dummy-admin-id', driverName: userData.displayName});
             setIncomingRideRequests(prev => prev.filter(r => r.id !== rideId));
+        } else if (activeDriverRide) {
+            toast({ title: "Dummy Admin Info", description: `You already have an active ride. Complete or cancel it first.`, variant: "default" });
         }
         return;
      }
@@ -314,21 +341,29 @@ export default function DashboardPage() {
 
         if (userData.role === 'driver') {
             if (activeDriverRide && activeDriverRide.id === rideId) {
+                const updatedRide = {...activeDriverRide, status: newStatus};
                 if (newStatus === 'completed' || newStatus === 'cancelled') {
-                    setDriverTripHistory(prev => [{...activeDriverRide, status: newStatus}, ...prev]);
+                    setDriverTripHistory(prev => [updatedRide, ...prev]);
                     setActiveDriverRide(null);
                 } else { // 'in_progress'
-                    setActiveDriverRide({...activeDriverRide, status: newStatus});
+                    setActiveDriverRide(updatedRide);
                 }
             }
         } else if (userData.role === 'rider') {
-            const rideToUpdate = activeRiderRides.find(r => r.id === rideId);
-            if (rideToUpdate) {
-                if (newStatus === 'cancelled') {
-                    setRiderRideHistory(prev => [{...rideToUpdate, status: 'cancelled'}, ...prev]);
+            const rideToUpdateIndex = activeRiderRides.findIndex(r => r.id === rideId);
+            if (rideToUpdateIndex !== -1) {
+                const rideToUpdate = activeRiderRides[rideToUpdateIndex];
+                 const updatedRide = {...rideToUpdate, status: newStatus};
+                if (newStatus === 'cancelled') { // Rider can only cancel
+                    setRiderRideHistory(prev => [updatedRide, ...prev]);
                     setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
+                } else {
+                    // Update status in activeRiderRides if it's not a cancellation
+                    // This path is less likely for riders but good for robust state management
+                    const newActiveRides = [...activeRiderRides];
+                    newActiveRides[rideToUpdateIndex] = updatedRide;
+                    setActiveRiderRides(newActiveRides);
                 }
-                // Riders typically don't mark rides as 'in_progress' or 'completed' themselves in this model
             }
         }
         return;
@@ -452,10 +487,10 @@ export default function DashboardPage() {
             <Card key={ride.id} className="mb-4">
               <CardHeader>
                 <CardTitle className="text-base">To: {ride.destination}</CardTitle>
-                <CardDescription>From: {ride.origin} - {ride.status.replace('_', ' ')}</CardDescription>
+                <CardDescription>From: {ride.origin} - Status: {ride.status.replace('_', ' ')}</CardDescription>
               </CardHeader>
               {ride.driverName && <CardContent><p className="text-sm">Driver: {ride.driverName}</p></CardContent>}
-              {(ride.status === 'pending' || ride.status === 'accepted') && 
+              {(ride.status === 'pending' || ride.status === 'accepted' || ride.status === 'in_progress') && 
                 <CardFooter>
                   <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')} disabled={isLoadingData}>Cancel Request</Button>
                 </CardFooter>
@@ -510,17 +545,29 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><CreditCard className="mr-2 h-5 w-5 text-primary" /> Payment Method</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {userData?.paymentMethod ? (
+          {isLoadingData && (
+            <>
+             <Skeleton className="h-5 w-1/2 mb-3" />
+             <Skeleton className="h-10 w-full mb-2" />
+             <Skeleton className="h-10 w-1/3" />
+             <Skeleton className="h-4 w-2/3 mt-1" />
+            </>
+          )}
+          {!isLoadingData && userData?.paymentMethod ? (
             <p>Current: {userData.paymentMethod}</p>
           ) : (
-            <p className="text-muted-foreground">No payment method on file.</p>
+            !isLoadingData && <p className="text-muted-foreground">No payment method on file.</p>
           )}
-          <div>
-            <Label htmlFor="new-payment" className="sr-only">New Payment Details</Label>
-            <Input id="new-payment" placeholder="Enter new card details (e.g., Visa **** 5678)" disabled />
-          </div>
-          <Button disabled className="w-full sm:w-auto">Update Payment Method</Button>
-          <p className="text-xs text-muted-foreground pt-1">Payment method updates are coming soon.</p>
+          {!isLoadingData && (
+            <>
+              <div>
+                <Label htmlFor="new-payment" className="sr-only">New Payment Details</Label>
+                <Input id="new-payment" placeholder="Enter new card details (e.g., Visa **** 5678)" disabled />
+              </div>
+              <Button disabled className="w-full sm:w-auto">Update Payment Method</Button>
+              <p className="text-xs text-muted-foreground pt-1">Payment method updates are coming soon.</p>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -681,13 +728,25 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-muted-foreground">Current Payout: Bank Account ending in XXXX (Placeholder)</p>
-          <div>
-            <Label htmlFor="new-payout" className="sr-only">New Payout Details</Label>
-            <Input id="new-payout" placeholder="Enter new bank account or payment details" disabled />
-          </div>
-          <Button disabled className="w-full sm:w-auto">Update Payout Info</Button>
-          <p className="text-xs text-muted-foreground pt-1">Payout settings updates are coming soon.</p>
+           {isLoadingData && (
+            <>
+             <Skeleton className="h-5 w-3/4 mb-3" />
+             <Skeleton className="h-10 w-full mb-2" />
+             <Skeleton className="h-10 w-1/3" />
+             <Skeleton className="h-4 w-2/3 mt-1" />
+            </>
+          )}
+          {!isLoadingData && (
+            <>
+              <p className="text-muted-foreground">Current Payout: Bank Account ending in XXXX (Placeholder)</p>
+              <div>
+                <Label htmlFor="new-payout" className="sr-only">New Payout Details</Label>
+                <Input id="new-payout" placeholder="Enter new bank account or payment details" disabled />
+              </div>
+              <Button disabled className="w-full sm:w-auto">Update Payout Info</Button>
+              <p className="text-xs text-muted-foreground pt-1">Payout settings updates are coming soon.</p>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -707,6 +766,5 @@ export default function DashboardPage() {
     </div>
   );
 }
-
 
     
