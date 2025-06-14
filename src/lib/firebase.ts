@@ -27,23 +27,24 @@ if (
   firebaseConfigValues.authDomain &&
   firebaseConfigValues.projectId
 ) {
-  try {
-    if (typeof window !== "undefined") { // Ensure Firebase is initialized only on the client-side where it's used
+  if (typeof window !== "undefined") { // Ensure Firebase is initialized only on the client-side
+    try {
       app = !getApps().length ? initializeApp(firebaseConfigValues) : getApp();
       auth = getAuth(app);
       db = getFirestore(app);
       isFirebaseConfigured = true;
+    } catch (error) {
+      console.error("Firebase client-side initialization error:", error);
+      // isFirebaseConfigured remains false
+      // app, auth, db remain null
     }
-  } catch (error) {
-    console.error("Firebase initialization error:", error);
-    // isFirebaseConfigured remains false
-    // app, auth, db remain null
   }
 } else {
-  console.warn(
-    "Firebase configuration is missing or incomplete. Essential values (API Key, Auth Domain, Project ID) must be set in environment variables (e.g., .env.local or Studio project linking)."
-  );
+  if (typeof window !== "undefined") { // Only show this warning on the client-side
+     console.warn(
+      "Firebase configuration is missing or incomplete. Client-side Firebase features (like Auth and Firestore) require API Key, Auth Domain, and Project ID to be set in environment variables (e.g., .env.local or Studio project linking)."
+    );
+  }
 }
 
 export { app, auth, db, isFirebaseConfigured, firebaseConfigValues };
-
