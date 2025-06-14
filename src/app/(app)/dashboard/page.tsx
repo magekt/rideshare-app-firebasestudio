@@ -89,7 +89,7 @@ export default function DashboardPage() {
         email: dummyEmail,
         displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
         role: role,
-        isOnline: role === 'driver' ? false : undefined, // Start dummy driver as offline
+        isOnline: role === 'driver' ? false : undefined, 
         vehicleDetails: role === 'driver' ? 'Dummy Vehicle - Sedan 2023' : undefined,
         paymentMethod: role === 'rider' ? 'Visa **** 1234' : undefined,
       };
@@ -110,7 +110,7 @@ export default function DashboardPage() {
       
       if (role === 'driver') {
         setIsDriverOnline(mockUserData.isOnline || false);
-        setIncomingRideRequests([]); // Start with no incoming requests for dummy driver
+        setIncomingRideRequests([]); 
         setActiveDriverRide(null);
         setDriverTripHistory([
              { id: 'dummy-history-trip-1', riderId: 'rider-dummy-c', riderName: 'Dummy Rider C', origin: 'Driver Old Pickup', destination: 'Driver Old Dropoff', rideType: 'standard', status: 'completed', driverId: 'dummy-admin-id', driverName: 'Dummy Admin (Driver)', createdAt: new Date(Date.now() - 172800000), price: 22, updatedAt: new Date(Date.now() - 172800000) },
@@ -510,7 +510,7 @@ export default function DashboardPage() {
               {ride.driverName && <CardContent><p className="text-sm">Driver: {ride.driverName}</p></CardContent>}
               {(ride.status === 'pending' || ride.status === 'accepted' || ride.status === 'in_progress') && 
                 <CardFooter>
-                  <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')} disabled={isLoadingData}>Cancel Request</Button>
+                  <Button variant="destructive" size="sm" onClick={() => handleUpdateRideStatus(ride.id, 'cancelled')} isLoading={isLoadingData}>Cancel Request</Button>
                 </CardFooter>
               }
             </Card>
@@ -654,7 +654,7 @@ export default function DashboardPage() {
                 </p>
               </CardContent>
               <CardFooter>
-                <Button size="sm" onClick={() => handleAcceptRide(ride.id)} isLoading={isLoadingData} disabled={isLoadingData || !!activeDriverRide}>Accept Ride</Button>
+                <Button size="sm" onClick={() => handleAcceptRide(ride.id)} isLoading={isLoadingData} disabled={!!activeDriverRide}>Accept Ride</Button>
               </CardFooter>
             </Card>
           )))}
@@ -675,15 +675,15 @@ export default function DashboardPage() {
           </CardContent>
           <CardFooter className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
             {activeDriverRide.status === 'accepted' && 
-              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')} isLoading={isLoadingData} disabled={isLoadingData}>
+              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'in_progress')} isLoading={isLoadingData}>
                 <Clock className="mr-2 h-4 w-4"/> Mark as In Progress
               </Button>}
             {activeDriverRide.status === 'in_progress' && 
-              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')} isLoading={isLoadingData} disabled={isLoadingData}>
+              <Button className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'completed')} isLoading={isLoadingData}>
                 <CheckCircle className="mr-2 h-4 w-4"/>Complete Ride
               </Button>}
             {(activeDriverRide.status === 'accepted' || activeDriverRide.status === 'in_progress') && 
-              <Button variant="outline" className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')} isLoading={isLoadingData} disabled={isLoadingData}>
+              <Button variant="outline" className="flex-1" onClick={() => handleUpdateRideStatus(activeDriverRide.id, 'cancelled')} isLoading={isLoadingData}>
                 <XCircle className="mr-2 h-4 w-4"/>Cancel Ride
               </Button>}
           </CardFooter>

@@ -62,7 +62,7 @@ export default function RequestRideCard({
         </div>
       </CardContent>
       <CardFooter>
-        <Button onClick={handleRequestRide} className="w-full" isLoading={isLoading} disabled={isLoading}>
+        <Button onClick={handleRequestRide} className="w-full" isLoading={isLoading}>
           Request Ride
         </Button>
       </CardFooter>
