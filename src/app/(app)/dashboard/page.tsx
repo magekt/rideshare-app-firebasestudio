@@ -867,29 +867,15 @@ export default function DashboardPage() {
           <CardTitle className="flex items-center"><Banknote className="mr-2 h-5 w-5 text-primary" /> Payout Settings</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-           {(isLoadingData && (!userData || Object.keys(userData).filter(k => k.toLowerCase().includes('payout') && (userData as any)[k]).length === 0) && userData.uid !== 'dummy-admin-id') ? ( 
+           {isLoadingData && userData.uid !== 'dummy-admin-id' ? ( 
             <>
-             <Skeleton className="h-5 w-3/4 mb-3" />
-             <Skeleton className="h-10 w-full mb-2" />
-             <Skeleton className="h-10 w-1/3" />
-             <Skeleton className="h-4 w-2/3 mt-1" />
+             <Skeleton className="h-5 w-3/4 mb-2" />
+             <Skeleton className="h-4 w-1/2" />
             </>
-          ) : !isLoadingData && Object.keys(userData).filter(k => k.toLowerCase().includes('payout') && (userData as any)[k]).length > 0 ? (
-             <p className="text-muted-foreground">Current Payout: Bank Account ending in XXXX (Placeholder)</p>
           ) : (
-             !isLoadingData && userData?.uid !== 'dummy-admin-id' && <p className="text-muted-foreground">No payout settings on file.</p>
-          )}
-          {((!isLoadingData && userData.uid !== 'dummy-admin-id') || (userData.uid === 'dummy-admin-id' && Object.keys(userData).filter(k => k.toLowerCase().includes('payout') && (userData as any)[k]).length === 0)) && (
-             <p className="text-muted-foreground">No payout settings on file.</p>
-          )}
-          {((!isLoadingData && userData.uid !== 'dummy-admin-id') || (userData.uid === 'dummy-admin-id')) && (
             <>
-              <div>
-                <Label htmlFor="new-payout" className="sr-only">New Payout Details</Label>
-                <Input id="new-payout" placeholder="Enter new bank account or payment details" disabled />
-              </div>
-              <Button disabled className="w-full sm:w-auto">Update Payout Info</Button>
-              <p className="text-xs text-muted-foreground pt-1">Payout settings updates are coming soon.</p>
+              <p className="text-muted-foreground">No payout settings on file currently.</p>
+              <p className="text-sm text-muted-foreground">Payout settings management is coming soon.</p>
             </>
           )}
         </CardContent>
@@ -911,8 +897,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-
-    
-
-    
