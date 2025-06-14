@@ -21,6 +21,7 @@ import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
 import UserActivityHistoryCard from '@/components/dashboard/UserActivityHistoryCard';
 import IncomingRideRequestsCard from '@/components/dashboard/IncomingRideRequestsCard';
 import PayoutSettingsCard from '@/components/dashboard/PayoutSettingsCard';
+import { DUMMY_ADMIN_STORAGE_KEY } from '@/lib/dev-constants';
 
 
 interface UserData {
@@ -31,7 +32,7 @@ interface UserData {
   isOnline?: boolean;
   vehicleDetails?: string;
   paymentMethod?: string;
-  payoutDetails?: string; // Added for driver payout info
+  payoutDetails?: string;
 }
 
 export interface RideRequest {
@@ -48,8 +49,6 @@ export interface RideRequest {
   updatedAt?: Timestamp | Date;
   price?: number;
 }
-
-const DUMMY_ADMIN_STORAGE_KEY = 'simulatedDummyAdminRole';
 
 const formatRideTimestamp = (timestamp: Timestamp | Date | undefined): string => {
   if (!timestamp) return 'N/A';

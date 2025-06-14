@@ -17,6 +17,12 @@ import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { LogIn } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { 
+  DUMMY_ADMIN_RIDER_EMAIL, 
+  DUMMY_ADMIN_DRIVER_EMAIL, 
+  DUMMY_ADMIN_PASSWORD, 
+  DUMMY_ADMIN_STORAGE_KEY 
+} from '@/lib/dev-constants';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -24,13 +30,6 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
-
-// --- START DEVELOPMENT ONLY DUMMY ADMIN ---
-const DUMMY_ADMIN_RIDER_EMAIL = 'admin-rider@example.com';
-const DUMMY_ADMIN_DRIVER_EMAIL = 'admin-driver@example.com';
-const DUMMY_ADMIN_PASSWORD = 'adminpassword';
-const DUMMY_ADMIN_STORAGE_KEY = 'simulatedDummyAdminRole';
-// --- END DEVELOPMENT ONLY DUMMY ADMIN ---
 
 export default function LoginPage() {
   const router = useRouter();
