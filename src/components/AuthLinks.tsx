@@ -5,7 +5,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { usePathname } from 'next/navigation';
-import { UserCircle, LogOut } from 'lucide-react';
+import { UserCircle, LogOut, AlertTriangle } from 'lucide-react'; // Added AlertTriangle
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,13 +65,9 @@ export default function AuthLinks() {
 
   if (!isFirebaseConfigured) { // Checked after client mount
      return (
-      <div className="flex items-center space-x-2">
-        <Button asChild variant="ghost" disabled>
-          <Link href="/login">Login</Link>
-        </Button>
-        <Button asChild disabled>
-          <Link href="/signup">Sign Up</Link>
-        </Button>
+      <div className="flex items-center text-xs text-destructive font-semibold">
+        <AlertTriangle className="mr-1 h-4 w-4" />
+        <span>Firebase Not Configured</span>
       </div>
     );
   }
