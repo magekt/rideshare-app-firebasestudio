@@ -502,14 +502,13 @@ export default function DashboardPage() {
   });
 
   React.useEffect(() => {
-    setUserDataError(null); // Reset error on each auth attempt/change
+    setUserDataError(null); 
     if (!isFirebaseConfigured) {
       setIsLoading(false);
       return;
     }
 
     if (!auth) {
-      console.error("Dashboard: Firebase auth object is unexpectedly null despite configuration.");
       toast({ title: "Critical Error", description: "Firebase authentication service is unavailable. Please contact support.", variant: "destructive" });
       setIsLoading(false);
       router.push('/login'); 
@@ -541,7 +540,6 @@ export default function DashboardPage() {
             setUserDataError("Your user profile was not found in our database. Please sign up again or contact support.");
           }
         } catch (error) {
-          console.error('Error fetching user data:', error);
           setUserData(null);
           setUserDataError("Could not fetch your user profile data due to a network or server error.");
         } finally {
@@ -570,7 +568,6 @@ export default function DashboardPage() {
         const ridesData = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setIncomingRides(ridesData);
       }, (error) => {
-        console.error("Error fetching ride requests:", error);
         toast({ title: "Error", description: "Could not fetch ride requests.", variant: "destructive" });
       });
     } else {
@@ -592,7 +589,6 @@ export default function DashboardPage() {
         const rides = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setActiveRiderRides(rides);
       }, (error) => {
-        console.error("Error fetching rider's active rides:", error);
         toast({ title: "Error", description: "Could not fetch your active rides.", variant: "destructive" });
       });
     } else {
@@ -618,7 +614,6 @@ export default function DashboardPage() {
           setActiveDriverRide(null);
         }
       }, (error) => {
-        console.error("Error fetching driver's active ride:", error);
         toast({ title: "Error", description: "Could not fetch your current ride.", variant: "destructive" });
       });
     } else {
@@ -641,7 +636,6 @@ export default function DashboardPage() {
         const rides = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setRiderCompletedRides(rides);
       }, (error) => {
-        console.error("Error fetching rider's ride history:", error);
         toast({ title: "Error", description: "Could not fetch your ride history.", variant: "destructive" });
       });
     } else {
@@ -664,7 +658,6 @@ export default function DashboardPage() {
         const rides = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Ride));
         setDriverCompletedRides(rides);
       }, (error) => {
-        console.error("Error fetching driver's trip history:", error);
         toast({ title: "Error", description: "Could not fetch your trip history.", variant: "destructive" });
       });
     } else {
@@ -684,9 +677,8 @@ export default function DashboardPage() {
       setUserData(prev => prev ? {...prev, isOnline: checked, updatedAt: Timestamp.now()} : null);
       toast({ title: "Status Updated", description: `You are now ${checked ? 'online' : 'offline'}.` });
     } catch (error) {
-      console.error('Error updating online status:', error);
       toast({ title: "Update Failed", description: "Could not update your online status.", variant: "destructive" });
-      setIsDriverOnline(!checked); // Revert optimistic update on error
+      setIsDriverOnline(!checked); 
     } finally {
       setIsSubmittingOnlineStatus(false);
     }
@@ -696,12 +688,11 @@ export default function DashboardPage() {
     if (!isFirebaseConfigured || !db || !firebaseUser || !userData || userData.userType !== 'rider') return;
     setIsSubmittingRideRequest(true);
     try {
-      // More dynamic fare calculation can be added here later
-      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05; // Example dynamic part
-      const commissionPercentage = 0.01; // 1% commission
+      const rideBaseCost = 5 + (data.pickupAddress.length + data.destinationAddress.length) * 0.05; 
+      const commissionPercentage = 0.01; 
 
       const calculatedAppCommission = parseFloat((rideBaseCost * commissionPercentage).toFixed(2));
-      const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2)); // Driver gets the base cost
+      const calculatedDriverEarnings = parseFloat(rideBaseCost.toFixed(2)); 
       const calculatedTotalFareForRider = parseFloat((calculatedDriverEarnings + calculatedAppCommission).toFixed(2));
 
       const newRideEntry: RideCreationData = {
@@ -713,15 +704,14 @@ export default function DashboardPage() {
         status: 'requested' as const,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        fare: calculatedTotalFareForRider, // Total fare for rider
-        driverEarnings: calculatedDriverEarnings, // Earnings for driver
-        appCommission: calculatedAppCommission, // Commission for app
+        fare: calculatedTotalFareForRider, 
+        driverEarnings: calculatedDriverEarnings, 
+        appCommission: calculatedAppCommission, 
       };
       await addDoc(collection(db, 'rides'), newRideEntry);
       toast({ title: "Ride Requested", description: "We're looking for a driver for you!" });
       rideRequestForm.reset();
     } catch (error) {
-      console.error('Error requesting ride:', error);
       toast({ title: "Request Failed", description: "Could not request your ride. Please try again.", variant: "destructive" });
     } finally {
       setIsSubmittingRideRequest(false);
@@ -746,7 +736,6 @@ export default function DashboardPage() {
 
       const driverDocSnap = await getDoc(driverDocRef);
       if (!driverDocSnap.exists()) {
-        console.error("Error accepting ride: Driver's own user data not found in Firestore for UID:", firebaseUser.uid);
         toast({ title: "Profile Error", description: "Your user profile data is incomplete. Cannot accept ride.", variant: "destructive" });
         setIsAcceptingRide(null);
         return;
@@ -765,7 +754,6 @@ export default function DashboardPage() {
       await batch.commit();
       toast({ title: "Ride Accepted", description: `You've accepted the ride from ${ride.riderFirstName}.` });
     } catch (error) {
-      console.error("Error accepting ride:", error);
       toast({ title: "Accept Failed", description: "Could not accept the ride. Please try again.", variant: "destructive" });
     } finally {
       setIsAcceptingRide(null);
@@ -783,7 +771,7 @@ export default function DashboardPage() {
       if (!rideDataSnap.exists()) {
           toast({ title: "Ride Not Found", description: "The ride details could not be found.", variant: "destructive" });
           setIsUpdatingRideStatus(false);
-          setActiveDriverRide(null); // Clear active ride if it's not found
+          setActiveDriverRide(null); 
           return;
       }
       const currentRideData = rideDataSnap.data() as Ride;
@@ -801,7 +789,6 @@ export default function DashboardPage() {
       }
 
     } catch (error) {
-      console.error(`Error updating ride to ${newStatus}:`, error);
       toast({ title: "Update Failed", description: `Could not mark ride as ${newStatus}.`, variant: "destructive" });
     } finally {
       setIsUpdatingRideStatus(false);
@@ -826,7 +813,6 @@ export default function DashboardPage() {
       });
       toast({ title: "Ride Cancelled", description: "Your ride request has been cancelled." });
     } catch (error) {
-      console.error('Error cancelling ride by rider:', error);
       toast({ title: "Cancellation Failed", description: "Could not cancel your ride. Please try again.", variant: "destructive" });
     } finally {
       setIsCancellingRide(null);
@@ -876,7 +862,6 @@ export default function DashboardPage() {
 );
 
 
-  // Handle Firebase not configured
   if (!isFirebaseConfigured) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
@@ -885,7 +870,6 @@ export default function DashboardPage() {
     );
   }
 
-  // Handle initial loading (Firebase IS configured, but auth state/user data is pending)
   if (isLoading) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
@@ -894,7 +878,6 @@ export default function DashboardPage() {
     );
   }
 
-  // Handle user authenticated but profile data error
   if (firebaseUser && userDataError) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
@@ -917,7 +900,6 @@ export default function DashboardPage() {
     );
   }
 
-  // Handle user authenticated but user data still being finalized (no error yet)
   if (firebaseUser && !userData && !userDataError) {
     return (
       <div className="container mx-auto p-4 md:p-8 flex flex-col justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
@@ -927,7 +909,6 @@ export default function DashboardPage() {
     );
   }
 
-  // User not authenticated (should have been redirected by effect, but as a fallback)
   if (!firebaseUser) {
      return (
       <div className="container mx-auto p-4 md:p-8 flex flex-col justify-center items-center min-h-[calc(100vh-var(--header-height)-2rem)]">
@@ -937,7 +918,6 @@ export default function DashboardPage() {
     );
   }
 
-  // User authenticated and userData is available
   const welcomeName = userData.firstName || userData.email || 'User';
 
   return (

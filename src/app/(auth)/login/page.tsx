@@ -65,7 +65,6 @@ export default function LoginPage() {
       });
       router.push("/dashboard");
     } catch (error: any) {
-      console.error("Login error:", error);
       let description = "An unexpected error occurred. Please try again.";
       if (error.code === 'auth/api-key-not-valid') {
         description = "Firebase API Key is not valid. Please check your Firebase project configuration.";
@@ -138,3 +137,4 @@ export default function LoginPage() {
     </div>
   );
 }
+

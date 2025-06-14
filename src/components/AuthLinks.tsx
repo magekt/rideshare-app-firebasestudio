@@ -5,19 +5,20 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { auth, isFirebaseConfigured } from '@/lib/firebase'; // Added isFirebaseConfigured
+import { auth, isFirebaseConfigured } from '@/lib/firebase'; 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+
 
 export default function AuthLinks() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
-      // If Firebase is not configured or auth is null,
-      // treat as logged out and stop loading.
       setUser(null);
       setLoading(false);
       return;
@@ -28,20 +29,18 @@ export default function AuthLinks() {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, []); // auth is stable, isFirebaseConfigured is stable
+  }, [router]); 
 
   const handleLogout = async () => {
     if (!auth) {
-      console.error('Logout error: Firebase auth not available.');
-      // Optionally show a toast message
+       toast({ title: "Logout Error", description: "Firebase auth service is not available.", variant: "destructive" });
       return;
     }
     try {
       await signOut(auth);
       router.push('/login');
     } catch (error) {
-      console.error('Logout error:', error);
-      // Optionally show a toast message for logout failure
+      toast({ title: "Logout Failed", description: "An error occurred during logout. Please try again.", variant: "destructive" });
     }
   };
 
@@ -84,3 +83,4 @@ export default function AuthLinks() {
     </nav>
   );
 }
+
