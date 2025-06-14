@@ -7,7 +7,7 @@ import Image from 'next/image';
 
 export default function HomePage() {
   return (
-    <div className="container mx-auto flex flex-col items-center justify-center min-h-[calc(100vh-var(--header-height)-2rem)] p-4 md:p-8">
+    <div className="container mx-auto flex flex-col items-center justify-center h-full p-4 md:p-8">
       <Card className="w-full max-w-2xl shadow-xl text-center border-primary/20">
         <CardHeader>
           <div className="flex justify-center mb-4">

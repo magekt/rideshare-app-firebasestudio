@@ -54,7 +54,7 @@ export default function SessionPage() {
   };
 
   return (
-    <div className="container mx-auto flex flex-col items-center justify-center min-h-[calc(100vh-var(--header-height)-2rem)] p-4 md:p-8">
+    <div className="container mx-auto flex flex-col items-center justify-center h-full p-4 md:p-8">
       <Card className="w-full max-w-3xl shadow-xl border-primary/20">
         <CardHeader className="text-center">
           <CardTitle className="text-3xl md:text-4xl font-bold text-primary">
