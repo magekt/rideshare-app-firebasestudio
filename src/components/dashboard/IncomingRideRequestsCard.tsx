@@ -1,0 +1,95 @@
+
+'use client';
+
+import * as React from 'react';
+import type { Timestamp } from 'firebase/firestore';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ListOrdered } from 'lucide-react';
+import type { RideRequest } from '@/app/(app)/dashboard/page';
+
+interface IncomingRideRequestsCardProps {
+  incomingRideRequests: RideRequest[];
+  isDriverOnline: boolean;
+  isLoading: boolean;
+  isDummyAdmin: boolean;
+  activeDriverRide: RideRequest | null;
+  handleAcceptRide: (rideId: string) => void;
+  formatRideTimestamp: (timestamp: Timestamp | Date | undefined) => string;
+}
+
+export default function IncomingRideRequestsCard({
+  incomingRideRequests,
+  isDriverOnline,
+  isLoading,
+  isDummyAdmin,
+  activeDriverRide,
+  handleAcceptRide,
+  formatRideTimestamp,
+}: IncomingRideRequestsCardProps) {
+  return (
+    <Card className="md:col-span-1">
+      <CardHeader>
+        <CardTitle className="flex items-center">
+          <ListOrdered className="mr-2 h-5 w-5 text-primary" />
+          Incoming Ride Requests
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="min-h-[10rem]">
+        {(isLoading && isDriverOnline && incomingRideRequests.length === 0 && !isDummyAdmin) ? (
+          <div className="space-y-3">
+            {[...Array(1)].map((_, i) => (
+              <Card key={`incoming-skel-${i}`}>
+                <CardHeader>
+                  <Skeleton className="h-5 w-3/4 mb-1" />
+                  <Skeleton className="h-4 w-full mt-1 mb-1" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-4 w-1/2 mb-1" />
+                  <Skeleton className="h-3 w-5/6 mt-1" />
+                </CardContent>
+                <CardFooter>
+                  <Skeleton className="h-8 w-24" />
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
+        ) : !isLoading && !isDriverOnline ? (
+          <div className="h-full flex items-center justify-center text-muted-foreground">
+            Go online to see requests.
+          </div>
+        ) : !isLoading && isDriverOnline && incomingRideRequests.length === 0 ? (
+          <div className="h-full flex items-center justify-center text-muted-foreground">
+            No pending requests.
+          </div>
+        ) : (
+          isDriverOnline && incomingRideRequests.map(ride => (
+            <Card key={ride.id} className="mb-4">
+              <CardHeader>
+                <CardTitle className="text-base">New Request!</CardTitle>
+                <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm">
+                  Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price ?? 'N/A'} <br />
+                  Requested: {formatRideTimestamp(ride.createdAt)}
+                </p>
+              </CardContent>
+              <CardFooter>
+                <Button
+                  size="sm"
+                  onClick={() => handleAcceptRide(ride.id)}
+                  isLoading={isLoading}
+                  disabled={!!activeDriverRide}
+                >
+                  Accept Ride
+                </Button>
+              </CardFooter>
+            </Card>
+          ))
+        )}
+      </CardContent>
+    </Card>
+  );
+}

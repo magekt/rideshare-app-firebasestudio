@@ -4,15 +4,13 @@
 import * as React from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy, Timestamp } from 'firebase/firestore';
-import { ListOrdered, CarFront, CheckCircle, XCircle, Clock, Banknote, Car } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Banknote, Car } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
@@ -21,6 +19,8 @@ import DriverModeCard from '@/components/dashboard/DriverModeCard';
 import PaymentMethodCard from '@/components/dashboard/PaymentMethodCard';
 import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
 import UserActivityHistoryCard from '@/components/dashboard/UserActivityHistoryCard';
+import IncomingRideRequestsCard from '@/components/dashboard/IncomingRideRequestsCard';
+
 
 interface UserData {
   uid: string;
@@ -32,7 +32,7 @@ interface UserData {
   paymentMethod?: string;
 }
 
-interface RideRequest {
+export interface RideRequest {
   id: string;
   riderId: string;
   riderName: string;
@@ -584,53 +584,16 @@ export default function DashboardPage() {
         isLoading={isLoadingData}
       />
 
-      <Card className="md:col-span-1">
-        <CardHeader>
-          <CardTitle className="flex items-center"><ListOrdered className="mr-2 h-5 w-5 text-primary" />Incoming Ride Requests</CardTitle>
-        </CardHeader>
-        <CardContent className="min-h-[10rem]">
-          {(isLoadingData && isDriverOnline && incomingRideRequests.length === 0 && userData.uid !== 'dummy-admin-id') ? (
-             <div className="space-y-3">
-              {[...Array(1)].map((_, i) => (
-                <Card key={`incoming-skel-${i}`}>
-                  <CardHeader>
-                    <Skeleton className="h-5 w-3/4 mb-1" />
-                    <Skeleton className="h-4 w-full mt-1 mb-1" />
-                  </CardHeader>
-                  <CardContent>
-                    <Skeleton className="h-4 w-1/2 mb-1" />
-                     <Skeleton className="h-3 w-5/6 mt-1" />
-                  </CardContent>
-                  <CardFooter>
-                    <Skeleton className="h-8 w-24" />
-                  </CardFooter>
-                </Card>
-                ))}
-            </div>
-          ) : !isLoadingData && !isDriverOnline ? (
-            <div className="h-full flex items-center justify-center text-muted-foreground">Go online to see requests.</div>
-          ) : !isLoadingData && isDriverOnline && incomingRideRequests.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-muted-foreground">No pending requests.</div>
-          ) : (
-            isDriverOnline && incomingRideRequests.map(ride => (
-            <Card key={ride.id} className="mb-4">
-              <CardHeader>
-                <CardTitle className="text-base">New Request!</CardTitle>
-                <CardDescription>From: {ride.origin} To: {ride.destination}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm">
-                  Rider: {ride.riderName} | Type: {ride.rideType} | Est. Price: ${ride.price ?? 'N/A'} <br />
-                  Requested: {formatRideTimestamp(ride.createdAt)}
-                </p>
-              </CardContent>
-              <CardFooter>
-                <Button size="sm" onClick={() => handleAcceptRide(ride.id)} isLoading={isLoadingData} disabled={!!activeDriverRide}>Accept Ride</Button>
-              </CardFooter>
-            </Card>
-          )))}
-        </CardContent>
-      </Card>
+      <IncomingRideRequestsCard
+        incomingRideRequests={incomingRideRequests}
+        isDriverOnline={isDriverOnline}
+        isLoading={isLoadingData}
+        isDummyAdmin={userData.uid === 'dummy-admin-id'}
+        activeDriverRide={activeDriverRide}
+        handleAcceptRide={handleAcceptRide}
+        formatRideTimestamp={formatRideTimestamp}
+      />
+
 
       {activeDriverRide && (
         <Card className="md:col-span-2">
@@ -706,3 +669,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
