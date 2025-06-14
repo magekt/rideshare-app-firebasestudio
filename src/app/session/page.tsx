@@ -1,5 +1,5 @@
 
-// This page was specific to the Digital Dharma application and is not part of the RideShare app.
+// This page was part of a previous application version and is not part of the RideShare app.
 // Providing a minimal component to prevent build/runtime errors if this route is accessed.
 export default function SessionPage() {
   return (
