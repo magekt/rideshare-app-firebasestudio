@@ -16,7 +16,6 @@ interface PaymentMethodCardProps {
   currentPaymentMethod?: string;
   isLoading: boolean; // Overall data loading for the card/page
   isSubmittingUpdate: boolean; // Specific to this update action
-  isDummyAdmin: boolean;
 }
 
 export default function PaymentMethodCard({
@@ -26,9 +25,8 @@ export default function PaymentMethodCard({
   currentPaymentMethod,
   isLoading,
   isSubmittingUpdate,
-  isDummyAdmin,
 }: PaymentMethodCardProps) {
-  const showSkeletons = isLoading && !isDummyAdmin && !currentPaymentMethod && !paymentMethodInput;
+  const showSkeletons = isLoading && !currentPaymentMethod && !paymentMethodInput;
 
   return (
     <Card className="md:col-span-2">

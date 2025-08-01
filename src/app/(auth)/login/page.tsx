@@ -15,14 +15,8 @@ import { useToast } from '@/hooks/use-toast';
 import { isFirebaseConfigured, auth } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { LogIn, Info } from 'lucide-react'; // Added Info icon
+import { LogIn } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { 
-  DUMMY_ADMIN_RIDER_EMAIL, 
-  DUMMY_ADMIN_DRIVER_EMAIL, 
-  DUMMY_ADMIN_PASSWORD, 
-  DUMMY_ADMIN_STORAGE_KEY 
-} from '@/lib/dev-constants';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -52,22 +46,6 @@ export default function LoginPage() {
   const onSubmit: SubmitHandler<LoginFormValues> = async (data) => {
     setIsLoading(true);
 
-    // --- START DEVELOPMENT ONLY DUMMY ADMIN ---
-    if (clientMounted) { 
-      if ((data.email === DUMMY_ADMIN_RIDER_EMAIL || data.email === DUMMY_ADMIN_DRIVER_EMAIL) && data.password === DUMMY_ADMIN_PASSWORD) {
-        const role = data.email === DUMMY_ADMIN_RIDER_EMAIL ? 'rider' : 'driver';
-        localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, role);
-        toast({
-          title: `Dummy Admin ${role.charAt(0).toUpperCase() + role.slice(1)} Login Successful`,
-          description: `Welcome, Admin! (${role.charAt(0).toUpperCase() + role.slice(1)} View - DEV MODE)`,
-        });
-        router.push('/dashboard');
-        setIsLoading(false);
-        return;
-      }
-    }
-    // --- END DEVELOPMENT ONLY DUMMY ADMIN ---
-
     if (!clientMounted || !isFirebaseConfigured || !auth) {
       toast({
         title: 'Configuration Error',
@@ -80,9 +58,6 @@ export default function LoginPage() {
 
     try {
       await signInWithEmailAndPassword(auth, data.email, data.password);
-      if (clientMounted) {
-        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY); // Clear dummy admin state on real login
-      }
       toast({
         title: 'Login Successful',
         description: "Welcome back!",
@@ -150,9 +125,7 @@ export default function LoginPage() {
     );
   }
 
-  const allowDummyLogin = (DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL && DUMMY_ADMIN_PASSWORD);
-
-  if (!isFirebaseConfigured && !allowDummyLogin) { 
+  if (!isFirebaseConfigured) { 
     return (
       <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
         <FirebaseNotConfiguredCard featureName="Login" />
@@ -204,18 +177,6 @@ export default function LoginPage() {
           </Form>
         </CardContent>
         <CardFooter className="flex flex-col items-center text-sm space-y-3 pt-4">
-          {allowDummyLogin && (
-            <div className="text-xs text-muted-foreground p-3 border rounded-md bg-background w-full">
-              <div className="flex items-center font-semibold mb-1 text-foreground">
-                <Info className="h-4 w-4 mr-2 text-blue-500" />
-                Developer Hint
-              </div>
-              <p>Dummy admin accounts (DEV MODE):</p>
-              <p>Rider: <code className="bg-muted px-1 rounded">{DUMMY_ADMIN_RIDER_EMAIL}</code></p>
-              <p>Driver: <code className="bg-muted px-1 rounded">{DUMMY_ADMIN_DRIVER_EMAIL}</code></p>
-              <p>Password: <code className="bg-muted px-1 rounded">{DUMMY_ADMIN_PASSWORD}</code></p>
-            </div>
-          )}
           <p>
             Don't have an account?{' '}
             <Button variant="link" asChild className="p-0 h-auto">
@@ -227,4 +188,3 @@ export default function LoginPage() {
     </div>
   );
 }
-

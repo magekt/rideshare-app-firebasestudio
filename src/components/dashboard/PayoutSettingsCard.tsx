@@ -16,7 +16,6 @@ interface PayoutSettingsCardProps {
   currentPayoutDetails?: string;
   isLoading: boolean; // Overall data loading for the card/page
   isSubmittingUpdate: boolean; // Specific to this update action
-  isDummyAdmin: boolean;
 }
 
 export default function PayoutSettingsCard({
@@ -26,9 +25,8 @@ export default function PayoutSettingsCard({
   currentPayoutDetails,
   isLoading,
   isSubmittingUpdate,
-  isDummyAdmin,
 }: PayoutSettingsCardProps) {
-  const showSkeletons = isLoading && !isDummyAdmin && !currentPayoutDetails && !payoutSettingsInput;
+  const showSkeletons = isLoading && !currentPayoutDetails && !payoutSettingsInput;
 
   return (
     <Card className="md:col-span-2">

@@ -16,7 +16,6 @@ interface VehicleDetailsCardProps {
   currentVehicleDetails?: string;
   isLoading: boolean; // Overall data loading for the card/page
   isSubmittingUpdate: boolean; // Specific to this update action
-  isDummyAdmin: boolean;
 }
 
 export default function VehicleDetailsCard({
@@ -26,9 +25,8 @@ export default function VehicleDetailsCard({
   currentVehicleDetails,
   isLoading,
   isSubmittingUpdate,
-  isDummyAdmin,
 }: VehicleDetailsCardProps) {
-  const showSkeletons = isLoading && !isDummyAdmin && !currentVehicleDetails && !vehicleInput;
+  const showSkeletons = isLoading && !currentVehicleDetails && !vehicleInput;
 
   return (
     <Card className="md:col-span-2">

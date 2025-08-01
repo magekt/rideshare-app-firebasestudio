@@ -28,7 +28,6 @@ interface RideRequest {
 interface ActiveRidesCardProps {
   activeRides: RideRequest[];
   isLoading: boolean; 
-  isDummyAdmin: boolean;
   handleCancelRide: (rideId: string) => void;
   formatRideTimestamp: (timestamp: Timestamp | Date | undefined) => string;
   processingRideActionId: string | null;
@@ -37,7 +36,6 @@ interface ActiveRidesCardProps {
 export default function ActiveRidesCard({
   activeRides,
   isLoading,
-  isDummyAdmin,
   handleCancelRide,
   formatRideTimestamp,
   processingRideActionId,
@@ -51,7 +49,7 @@ export default function ActiveRidesCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="min-h-[10rem]">
-        {(isLoading && !isDummyAdmin) ? (
+        {(isLoading) ? (
           <div className="space-y-3">
             {[...Array(1)].map((_, i) => (
               <Card key={`active-skel-${i}`}>
@@ -70,7 +68,7 @@ export default function ActiveRidesCard({
               </Card>
             ))}
           </div>
-        ) : (!isLoading && activeRides.length === 0) ? (
+        ) : (activeRides.length === 0) ? (
           <div className="h-full flex items-center justify-center text-muted-foreground">
             No active rides.
           </div>

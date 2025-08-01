@@ -10,7 +10,7 @@ import { isFirebaseConfigured, auth, db } from '@/lib/firebase';
 import FirebaseNotConfiguredCard from '@/components/FirebaseNotConfiguredCard';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, collection, query, where, updateDoc, addDoc, serverTimestamp, orderBy, Timestamp } from 'firebase/firestore';
-import { CheckCircle, XCircle, Clock, Car, Settings, UserCog } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Car } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import RequestRideCard from '@/components/dashboard/RequestRideCard';
@@ -21,12 +21,6 @@ import VehicleDetailsCard from '@/components/dashboard/VehicleDetailsCard';
 import UserActivityHistoryCard from '@/components/dashboard/UserActivityHistoryCard';
 import IncomingRideRequestsCard from '@/components/dashboard/IncomingRideRequestsCard';
 import PayoutSettingsCard from '@/components/dashboard/PayoutSettingsCard';
-import { 
-  DUMMY_ADMIN_STORAGE_KEY, 
-  DUMMY_ADMIN_RIDER_EMAIL, 
-  DUMMY_ADMIN_DRIVER_EMAIL,
-  DUMMY_ADMIN_PASSWORD
-} from '@/lib/dev-constants';
 
 
 interface UserData {
@@ -102,88 +96,8 @@ export default function DashboardPage() {
   React.useEffect(() => {
     if (!clientMounted) return;
 
-    const simulatedRole = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY);
-
-    if (simulatedRole && DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL && DUMMY_ADMIN_PASSWORD) {
-      const role = simulatedRole as 'rider' | 'driver';
-      const dummyEmail = role === 'rider' ? DUMMY_ADMIN_RIDER_EMAIL : DUMMY_ADMIN_DRIVER_EMAIL;
-
-      const mockUserData: UserData = {
-        uid: 'dummy-admin-id',
-        email: dummyEmail,
-        displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
-        role: role,
-        isOnline: role === 'driver' ? false : undefined,
-        vehicleDetails: role === 'driver' ? 'Dummy Vehicle - Sedan 2023' : undefined,
-        paymentMethod: role === 'rider' ? 'Visa **** 1234' : undefined,
-        payoutDetails: role === 'driver' ? 'Bank: Dummy Bank, Acct: ****0000' : undefined,
-      };
-      setUserData(mockUserData);
-      if (role === 'driver') {
-        if (mockUserData.vehicleDetails) setVehicleInput(mockUserData.vehicleDetails);
-        if (mockUserData.payoutDetails) setPayoutSettingsInput(mockUserData.payoutDetails);
-        setIsDriverOnline(mockUserData.isOnline || false);
-      }
-      if (role === 'rider' && mockUserData.paymentMethod) {
-        setPaymentMethodInput(mockUserData.paymentMethod);
-      }
-
-      const mockFirebaseUser = {
-          uid: 'dummy-admin-id',
-          email: dummyEmail,
-          displayName: `Dummy Admin (${role.charAt(0).toUpperCase() + role.slice(1)})`,
-          emailVerified: true, isAnonymous: false, 
-          metadata: {
-            creationTime: new Date().toISOString(),
-            lastSignInTime: new Date().toISOString(),
-          },
-          providerData: [], providerId: 'password', refreshToken: '', tenantId: null,
-          delete: async () => {}, getIdToken: async () => 'dummy-token',
-          getIdTokenResult: async () => ({ token: 'dummy-token' } as any),
-          reload: async () => {}, toJSON: () => ({}),
-          photoURL: null, phoneNumber: null,
-      } as FirebaseUser; 
-      setFirebaseUser(mockFirebaseUser);
-
-      if (role === 'driver') {
-        setIncomingRideRequests([
-             { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15, updatedAt: new Date() },
-             { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(Date.now() - 3600000), price: 25, updatedAt: new Date(Date.now() - 3600000) },
-        ]);
-        setActiveDriverRide(null);
-        setDriverTripHistory([
-             { id: 'dummy-history-trip-1', riderId: 'rider-dummy-c', riderName: 'Dummy Rider C', origin: 'Driver Old Pickup', destination: 'Driver Old Dropoff', rideType: 'standard', status: 'completed', driverId: 'dummy-admin-id', driverName: 'Dummy Admin (Driver)', createdAt: new Date(Date.now() - 172800000), price: 22, updatedAt: new Date(Date.now() - 172800000) },
-        ]);
-      } else if (role === 'rider') {
-        setActiveRiderRides([
-            { id: 'dummy-active-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'My Home', destination: 'Work', rideType: 'standard', status: 'accepted', driverId: 'driver-dummy-x', driverName: 'Driver X', createdAt: new Date(Date.now() - 7200000), price: 18, updatedAt: new Date(Date.now() - 7200000) },
-        ]);
-        setRiderRideHistory([
-             { id: 'dummy-history-ride-1', riderId: 'dummy-admin-id', riderName: 'Dummy Admin (Rider)', origin: 'Previous Spot', destination: 'Old Hangout', rideType: 'premium', status: 'completed', driverId: 'driver-dummy-y', driverName: 'Driver Y', createdAt: new Date(Date.now() - 86400000), price: 35, updatedAt: new Date(Date.now() - 86400000) },
-        ]);
-      }
-
-      setIsLoadingUser(false);
-      setIsLoadingData(false); 
-      return;
-    } else if (clientMounted && localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) {
-        console.warn("Dummy admin key found in localStorage, but required dev constants (emails/password) are missing or undefined. Clearing dummy admin state and redirecting to login.");
-        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
-        if (isFirebaseConfigured && auth) {
-            auth.signOut().finally(() => router.push('/login'));
-        } else {
-            router.push('/login');
-        }
-        setIsLoadingUser(false);
-        setIsLoadingData(false);
-        return; 
-    }
-
-
     if (!isFirebaseConfigured || !auth) {
-      if (clientMounted && !localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY)) {
-          router.push('/login');
-      }
+      router.push('/login');
       setIsLoadingUser(false);
       setIsLoadingData(false);
       return;
@@ -223,11 +137,6 @@ export default function DashboardPage() {
 
   React.useEffect(() => {
     if (!clientMounted) return;
-
-    if (userData?.uid === 'dummy-admin-id') {
-      setIsLoadingData(false);
-      return;
-    }
 
     if (!db || !auth || !firebaseUser || !userData) {
       setIsLoadingData(false); 
@@ -358,30 +267,6 @@ export default function DashboardPage() {
   const handleRequestRide = async () => {
     setIsRequestingRide(true);
     try {
-      if (userData?.uid === 'dummy-admin-id') {
-        toast({ title: "Dummy Admin Action", description: "Ride request simulated (no actual Firebase call).", variant: "default" });
-        let estimatedPrice;
-        switch (rideType) {
-          case 'xl': estimatedPrice = Math.floor(Math.random() * 20) + 20; break;
-          case 'premium': estimatedPrice = Math.floor(Math.random() * 30) + 30; break;
-          default: estimatedPrice = Math.floor(Math.random() * 15) + 10; break;
-        }
-        const newRide: RideRequest = {
-          id: `dummy-ride-${Date.now()}`,
-          riderId: 'dummy-admin-id',
-          riderName: userData.displayName,
-          origin,
-          destination,
-          rideType,
-          status: 'pending',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          price: estimatedPrice,
-        };
-        setActiveRiderRides(prev => [newRide, ...prev]);
-        setOrigin(''); setDestination('');
-        return;
-      }
       if (!db || !firebaseUser || !userData || !origin || !destination) {
         toast({ title: "Missing Information", description: "Please fill in origin and destination.", variant: "destructive" });
         return;
@@ -426,20 +311,6 @@ export default function DashboardPage() {
   const handleToggleOnlineStatus = async (online: boolean) => {
     setIsTogglingOnlineStatus(true);
     try {
-      if (userData?.uid === 'dummy-admin-id') {
-        setIsDriverOnline(online);
-        setUserData(prev => prev ? ({...prev, isOnline: online}) : null);
-        toast({ title: `Dummy Admin: Driver Status ${online ? "Online" : "Offline"}`, description: "Status change simulated.", variant: "default" });
-        if (online) {
-          setIncomingRideRequests([
-              { id: 'dummy-ride-1', riderId: 'rider-dummy-1', riderName: 'Dummy Rider A', origin: '123 Fake St', destination: '789 Real Ave', rideType: 'standard', status: 'pending', createdAt: new Date(), price: 15, updatedAt: new Date() },
-              { id: 'dummy-ride-2', riderId: 'rider-dummy-2', riderName: 'Dummy Rider B', origin: '456 Main St', destination: '101 Alt Rd', rideType: 'xl', status: 'pending', createdAt: new Date(Date.now() - 3600000), price: 25, updatedAt: new Date(Date.now() - 3600000) },
-          ]);
-        } else {
-          setIncomingRideRequests([]);
-        }
-        return;
-      }
       if (!db || !firebaseUser) return;
       const userDocRef = doc(db, 'users', firebaseUser.uid);
       await updateDoc(userDocRef, { isOnline: online });
@@ -456,19 +327,6 @@ export default function DashboardPage() {
   const handleAcceptRide = async (rideId: string) => {
     setAcceptingRideId(rideId);
      try {
-        if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
-            const requestToMove = incomingRideRequests.find(r => r.id === rideId);
-            if(requestToMove && !activeDriverRide) {
-                toast({ title: "Dummy Admin Action", description: `Simulated accepting ride ${rideId}.`, variant: "default" });
-                setActiveDriverRide({...requestToMove, status: 'accepted', driverId: 'dummy-admin-id', driverName: userData.displayName, updatedAt: new Date()});
-                setIncomingRideRequests(prev => prev.filter(r => r.id !== rideId));
-            } else if (activeDriverRide) {
-                toast({ title: "Dummy Admin Info", description: `You already have an active ride. Complete or cancel it first.`, variant: "default" });
-            } else {
-                toast({ title: "Dummy Admin Info", description: `Ride ${rideId} not found or cannot be accepted.`, variant: "default" });
-            }
-            return;
-        }
         if (!db || !firebaseUser || !userData) return;
         const rideDocRef = doc(db, 'rides', rideId);
         await updateDoc(rideDocRef, {
@@ -489,36 +347,6 @@ export default function DashboardPage() {
   const handleUpdateRideStatus = async (rideId: string, newStatus: 'in_progress' | 'completed' | 'cancelled') => {
     setUpdatingRideStatusId(rideId);
     try {
-      if (userData?.uid === 'dummy-admin-id') {
-          toast({ title: "Dummy Admin Action", description: `Simulated updating ride ${rideId} to ${newStatus}.`, variant: "default" });
-          if (userData.role === 'driver') {
-              if (activeDriverRide && activeDriverRide.id === rideId) {
-                  const updatedRide = {...activeDriverRide, status: newStatus, updatedAt: new Date()};
-                  if (newStatus === 'completed' || newStatus === 'cancelled') {
-                      setDriverTripHistory(prev => [updatedRide, ...prev]);
-                      setActiveDriverRide(null);
-                  } else {
-                      setActiveDriverRide(updatedRide);
-                  }
-              }
-          } else if (userData.role === 'rider') {
-              const rideToUpdateIndex = activeRiderRides.findIndex(r => r.id === rideId);
-              if (rideToUpdateIndex !== -1) {
-                  const rideToUpdate = activeRiderRides[rideToUpdateIndex];
-                  const updatedRide = {...rideToUpdate, status: newStatus, updatedAt: new Date()};
-                  if (newStatus === 'cancelled') { 
-                      setRiderRideHistory(prev => [updatedRide, ...prev]);
-                      setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
-                  } else if (newStatus === 'in_progress'){ 
-                      setActiveRiderRides(prevRides => prevRides.map(r => r.id === rideId ? updatedRide : r));
-                  } else if (newStatus === 'completed') { 
-                       setRiderRideHistory(prev => [updatedRide, ...prev]);
-                       setActiveRiderRides(prevRides => prevRides.filter(r => r.id !== rideId));
-                  }
-              }
-          }
-          return;
-      }
       if (!db) return;
       const rideDocRef = doc(db, 'rides', rideId);
       await updateDoc(rideDocRef, { status: newStatus, updatedAt: serverTimestamp() });
@@ -534,12 +362,6 @@ export default function DashboardPage() {
   const handleUpdateVehicleDetails = async () => {
     setIsUpdatingVehicleDetails(true);
     try {
-      if (userData?.uid === 'dummy-admin-id') {
-        setUserData(prev => prev ? ({ ...prev, vehicleDetails: vehicleInput }) : null);
-        toast({ title: "Dummy Admin Action", description: "Vehicle details updated locally (simulated).", variant: "default" });
-        return;
-      }
-
       if (!db || !firebaseUser) {
         toast({ title: "Error", description: "Cannot update vehicle details. User or database not available.", variant: "destructive" });
         return;
@@ -560,12 +382,6 @@ export default function DashboardPage() {
   const handleUpdatePaymentMethod = async () => {
     setIsUpdatingPaymentMethod(true);
     try {
-      if (userData?.uid === 'dummy-admin-id' && userData.role === 'rider') {
-        setUserData(prev => prev ? ({ ...prev, paymentMethod: paymentMethodInput }) : null);
-        toast({ title: "Dummy Admin Action", description: "Payment method updated locally (simulated).", variant: "default" });
-        return;
-      }
-
       if (!db || !firebaseUser || userData?.role !== 'rider') {
         toast({ title: "Error", description: "Cannot update payment method. User, database not available, or invalid role.", variant: "destructive" });
         return;
@@ -586,12 +402,6 @@ export default function DashboardPage() {
   const handleUpdatePayoutSettings = async () => {
     setIsUpdatingPayoutSettings(true);
     try {
-      if (userData?.uid === 'dummy-admin-id' && userData.role === 'driver') {
-        setUserData(prev => prev ? ({ ...prev, payoutDetails: payoutSettingsInput }) : null);
-        toast({ title: "Dummy Admin Action", description: "Payout settings updated locally (simulated).", variant: "default" });
-        return;
-      }
-
       if (!db || !firebaseUser || userData?.role !== 'driver') {
         toast({ title: "Error", description: "Cannot update payout settings. User, database not available, or invalid role.", variant: "destructive" });
         return;
@@ -606,13 +416,6 @@ export default function DashboardPage() {
       toast({ title: "Update Failed", description: "Could not update payout settings. Please try again.", variant: "destructive" });
     } finally {
       setIsUpdatingPayoutSettings(false);
-    }
-  };
-
-  const handleSwitchDummyRole = (newRole: 'rider' | 'driver') => {
-    if (clientMounted) {
-      localStorage.setItem(DUMMY_ADMIN_STORAGE_KEY, newRole);
-      window.location.reload();
     }
   };
 
@@ -643,7 +446,7 @@ export default function DashboardPage() {
     return renderPageSkeletons();
   }
 
-  if (!isFirebaseConfigured && userData?.uid !== 'dummy-admin-id') {
+  if (!isFirebaseConfigured) {
     return (
       <div className="container mx-auto flex flex-col items-center justify-center h-full p-4">
         <FirebaseNotConfiguredCard featureName="Dashboard" />
@@ -655,41 +458,8 @@ export default function DashboardPage() {
      return renderPageSkeletons(); 
   }
 
-  const DummyAdminControlsCard = () => (
-    <Card className="md:col-span-2 mb-6 bg-orange-50 border-orange-200">
-      <CardHeader>
-        <CardTitle className="flex items-center text-orange-700">
-          <Settings className="mr-2 h-5 w-5" /> Dummy Admin Controls
-        </CardTitle>
-        <CardDescription className="text-orange-600">
-          Switch between dummy user roles for development.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
-        <Button
-          onClick={() => handleSwitchDummyRole('rider')}
-          disabled={userData.role === 'rider'}
-          variant="outline"
-          className="flex-1 border-orange-400 text-orange-700 hover:bg-orange-100 hover:text-orange-800 disabled:border-orange-200 disabled:text-orange-400"
-        >
-          <UserCog className="mr-2 h-4 w-4" /> Switch to Rider View
-        </Button>
-        <Button
-          onClick={() => handleSwitchDummyRole('driver')}
-          disabled={userData.role === 'driver'}
-          variant="outline"
-          className="flex-1 border-orange-400 text-orange-700 hover:bg-orange-100 hover:text-orange-800 disabled:border-orange-200 disabled:text-orange-400"
-        >
-          <UserCog className="mr-2 h-4 w-4" /> Switch to Driver View
-        </Button>
-      </CardContent>
-    </Card>
-  );
-
-
   const RiderView = () => (
     <>
-      {userData.uid === 'dummy-admin-id' && <DummyAdminControlsCard />}
       <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
         <RequestRideCard
           origin={origin}
@@ -706,7 +476,6 @@ export default function DashboardPage() {
         <ActiveRidesCard
           activeRides={activeRiderRides}
           isLoading={isLoadingData}
-          isDummyAdmin={userData.uid === 'dummy-admin-id'}
           handleCancelRide={(rideId) => handleUpdateRideStatus(rideId, 'cancelled')}
           formatRideTimestamp={formatRideTimestamp}
           processingRideActionId={updatingRideStatusId}
@@ -715,7 +484,6 @@ export default function DashboardPage() {
         <UserActivityHistoryCard
           historyItems={riderRideHistory}
           isLoading={isLoadingData}
-          isDummyAdmin={userData.uid === 'dummy-admin-id'}
           formatRideTimestamp={formatRideTimestamp}
           cardTitle="My Ride History"
           emptyStateText="No past rides."
@@ -729,7 +497,6 @@ export default function DashboardPage() {
           currentPaymentMethod={userData?.paymentMethod}
           isLoading={isLoadingUser}
           isSubmittingUpdate={isUpdatingPaymentMethod}
-          isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
       </div>
     </>
@@ -737,7 +504,6 @@ export default function DashboardPage() {
 
   const DriverView = () => (
     <>
-      {userData.uid === 'dummy-admin-id' && <DummyAdminControlsCard />}
       <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
         <DriverModeCard
           isDriverOnline={isDriverOnline}
@@ -750,7 +516,6 @@ export default function DashboardPage() {
           incomingRideRequests={incomingRideRequests}
           isDriverOnline={isDriverOnline}
           isLoading={isLoadingData}
-          isDummyAdmin={userData.uid === 'dummy-admin-id'}
           activeDriverRide={activeDriverRide}
           handleAcceptRide={handleAcceptRide}
           formatRideTimestamp={formatRideTimestamp}
@@ -810,13 +575,11 @@ export default function DashboardPage() {
           currentVehicleDetails={userData?.vehicleDetails}
           isLoading={isLoadingUser}
           isSubmittingUpdate={isUpdatingVehicleDetails}
-          isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
 
         <UserActivityHistoryCard
           historyItems={driverTripHistory}
           isLoading={isLoadingData}
-          isDummyAdmin={userData.uid === 'dummy-admin-id'}
           formatRideTimestamp={formatRideTimestamp}
           cardTitle="Trip History & Earnings"
           emptyStateText="No trip history."
@@ -830,7 +593,6 @@ export default function DashboardPage() {
           currentPayoutDetails={userData?.payoutDetails}
           isLoading={isLoadingUser}
           isSubmittingUpdate={isUpdatingPayoutSettings}
-          isDummyAdmin={userData.uid === 'dummy-admin-id'}
         />
       </div>
     </>
@@ -850,4 +612,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

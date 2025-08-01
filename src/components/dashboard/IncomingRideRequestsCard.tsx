@@ -14,7 +14,6 @@ interface IncomingRideRequestsCardProps {
   incomingRideRequests: RideRequest[];
   isDriverOnline: boolean;
   isLoading: boolean;
-  isDummyAdmin: boolean;
   activeDriverRide: RideRequest | null;
   handleAcceptRide: (rideId: string) => void;
   formatRideTimestamp: (timestamp: Timestamp | Date | undefined) => string;
@@ -25,7 +24,6 @@ export default function IncomingRideRequestsCard({
   incomingRideRequests,
   isDriverOnline,
   isLoading,
-  isDummyAdmin,
   activeDriverRide,
   handleAcceptRide,
   formatRideTimestamp,
@@ -33,7 +31,7 @@ export default function IncomingRideRequestsCard({
 }: IncomingRideRequestsCardProps) {
   
   const renderContent = () => {
-    if (isLoading && isDriverOnline && !isDummyAdmin) {
+    if (isLoading && isDriverOnline) {
       return (
         <div className="space-y-3">
           {[...Array(1)].map((_, i) => (

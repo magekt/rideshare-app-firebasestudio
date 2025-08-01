@@ -4,8 +4,8 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { usePathname } from 'next/navigation';
-import { UserCircle, LogOut, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { UserCircle, LogOut, AlertTriangle } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,15 +15,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { isFirebaseConfigured, auth } from '@/lib/firebase';
 import type { User as FirebaseUserType } from 'firebase/auth';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  DUMMY_ADMIN_STORAGE_KEY,
-  DUMMY_ADMIN_RIDER_EMAIL,
-  DUMMY_ADMIN_DRIVER_EMAIL
-} from '@/lib/dev-constants';
 
 interface DisplayUser {
   displayName: string | null;
@@ -33,8 +27,8 @@ interface DisplayUser {
 
 export default function AuthLinks() {
   const pathname = usePathname();
+  const router = useRouter();
   const [firebaseUser, setFirebaseUser] = React.useState<FirebaseUserType | null>(null);
-  const [simulatedUser, setSimulatedUser] = React.useState<DisplayUser | null>(null);
   const [isLoadingAuth, setIsLoadingAuth] = React.useState(true);
   const [clientMounted, setClientMounted] = React.useState(false);
 
@@ -47,35 +41,11 @@ export default function AuthLinks() {
 
     setIsLoadingAuth(true);
     let unsubscribeFirebase: (() => void) | null = null;
-    const dummyRoleFromStorage = localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY) as 'rider' | 'driver' | null;
-
-    if (dummyRoleFromStorage) {
-      if (DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL) {
-        setSimulatedUser({
-          displayName: `Dummy Admin (${dummyRoleFromStorage.charAt(0).toUpperCase() + dummyRoleFromStorage.slice(1)})`,
-          email: dummyRoleFromStorage === 'rider' ? DUMMY_ADMIN_RIDER_EMAIL : DUMMY_ADMIN_DRIVER_EMAIL,
-          photoURL: null,
-        });
-        setFirebaseUser(null); 
-        setIsLoadingAuth(false);
-        return; 
-      } else {
-        console.warn(
-          "AuthLinks: Dummy admin key found in localStorage, but required DUMMY_ADMIN_..._EMAIL constants are missing or undefined. Clearing key and falling back to Firebase auth."
-        );
-        localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
-        setSimulatedUser(null);
-      }
-    } else {
-      setSimulatedUser(null);
-    }
-
+    
     if (isFirebaseConfigured && auth) {
       unsubscribeFirebase = auth.onAuthStateChanged((currentUser) => {
-        if (!localStorage.getItem(DUMMY_ADMIN_STORAGE_KEY) || !(DUMMY_ADMIN_RIDER_EMAIL && DUMMY_ADMIN_DRIVER_EMAIL)) {
            setFirebaseUser(currentUser);
-        }
-        setIsLoadingAuth(false);
+           setIsLoadingAuth(false);
       });
     } else {
       setFirebaseUser(null);
@@ -87,25 +57,20 @@ export default function AuthLinks() {
         unsubscribeFirebase();
       }
     };
-  }, [clientMounted, pathname]);
+  }, [clientMounted]);
 
 
   const handleLogout = async () => {
-    if (clientMounted) {
-      localStorage.removeItem(DUMMY_ADMIN_STORAGE_KEY);
-    }
-    setSimulatedUser(null); 
-
     if (auth) {
       try {
         await auth.signOut();
-        // setFirebaseUser(null) will be handled by onAuthStateChanged if listener is active
+        router.push('/login');
       } catch (error) {
         console.error("Error signing out: ", error);
       }
     } else {
-      // If auth is null (Firebase not configured), ensure firebaseUser state is also null
       setFirebaseUser(null);
+      router.push('/login');
     }
   };
 
@@ -118,9 +83,9 @@ export default function AuthLinks() {
     );
   }
 
-  const displayUser = simulatedUser || firebaseUser;
+  const displayUser: DisplayUser | null = firebaseUser;
 
-  if (!isFirebaseConfigured && !simulatedUser) {
+  if (!isFirebaseConfigured) {
      return (
       <div className="flex items-center text-xs text-destructive font-semibold">
         <AlertTriangle className="mr-1 h-4 w-4" />
@@ -136,12 +101,6 @@ export default function AuthLinks() {
 
     return (
       <div className="flex items-center space-x-2">
-        {simulatedUser && (
-          <Badge variant="outline" className="border-orange-500 text-orange-500">
-            <ShieldAlert className="mr-1 h-3 w-3" />
-            DEV MODE
-          </Badge>
-        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">

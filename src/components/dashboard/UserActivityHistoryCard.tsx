@@ -27,7 +27,6 @@ interface RideRequest {
 interface UserActivityHistoryCardProps {
   historyItems: RideRequest[];
   isLoading: boolean;
-  isDummyAdmin: boolean;
   formatRideTimestamp: (timestamp: Timestamp | Date | undefined) => string;
   cardTitle: string;
   emptyStateText: string;
@@ -37,7 +36,6 @@ interface UserActivityHistoryCardProps {
 export default function UserActivityHistoryCard({
   historyItems,
   isLoading,
-  isDummyAdmin,
   formatRideTimestamp,
   cardTitle,
   emptyStateText,
@@ -45,7 +43,7 @@ export default function UserActivityHistoryCard({
 }: UserActivityHistoryCardProps) {
 
   const renderContent = () => {
-    if (isLoading && !isDummyAdmin) {
+    if (isLoading) {
       return (
         <div className="space-y-2">
           {[...Array(2)].map((_, i) => (
