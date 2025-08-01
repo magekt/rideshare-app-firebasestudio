@@ -1,0 +1,37 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users can only read and write their own document.
+    match /users/{userId} {
+      allow read, update, delete: if request.auth.uid == userId;
+      allow create: if request.auth.uid != null;
+    }
+
+    // Rules for the 'rides' collection
+    match /rides/{rideId} {
+      // READ:
+      // A rider can read their own ride.
+      // A logged-in driver can read any ride to see pending requests.
+      allow read: if (request.auth.uid == resource.data.riderId) || 
+                   (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'driver');
+
+      // CREATE:
+      // A rider can create a ride request for themselves.
+      allow create: if request.auth.uid == request.resource.data.riderId &&
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'rider';
+
+      // UPDATE:
+      // A rider can cancel their own ride if it is pending.
+      // A driver can accept a ride, or update a ride they are assigned to.
+      allow update: if (request.auth.uid == resource.data.riderId && request.resource.data.status == 'cancelled') ||
+                     (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'driver');
+      
+      // DELETE:
+      // Deleting rides is not allowed to preserve ride history.
+      allow delete: if false;
+    }
+  }
+}

@@ -74,13 +74,9 @@ export default function LoginPage() {
             errorMessage = 'Firebase API Key is not valid. Please check your environment configuration (.env.local) or Firebase project settings.';
             break;
           case 'auth/invalid-credential':
-            errorMessage = 'Invalid email or password. Please check your credentials.';
-            break;
           case 'auth/user-not-found':
-            errorMessage = 'No user found with this email.';
-            break;
           case 'auth/wrong-password':
-            errorMessage = 'Incorrect password.';
+            errorMessage = 'Invalid email or password. Please check your credentials.';
             break;
           case 'auth/network-request-failed':
             errorMessage = 'Network error. Please check your internet connection and try again.';
